@@ -9,6 +9,7 @@ import pytest
 from forecastmcp.agent.planner import detect_dataset, rule_based_plan
 from forecastmcp.config import CONFIGS_DIR, read_yaml
 from forecastmcp.data.splits import holdout_windows
+from forecastmcp.eval.summary import planner_comparison
 from forecastmcp.mcp import tools
 
 
@@ -61,3 +62,20 @@ def test_backtest_leaves_out_wql_of_windows_without_sales(monkeypatch):
     wql = [row["WQL"] for row in out["per_window"]]
     assert wql[0] is None
     assert out["metrics"]["WQL"]["value"] == pytest.approx(np.mean(wql[1:]))
+
+
+def test_planner_comparison_reports_both_question_styles():
+    base = {
+        "n_runs": 3, "planner_models": [], "success_rate": 1.0, "planner_fallback_rate": 0.0,
+        "selection_regret": None, "ensemble_regret": 0.1, "mean_latency_seconds": 2.0,
+        "llm_cost_usd": 0.0, "fallback_reasons": [], "stopped_early": "",
+        "plan_accuracy_by_phrasing": {"id": 1.0, "described": 0.0},
+    }
+    llm = base | {
+        "planner_models": ["m"], "llm_cost_usd": 0.25, "fallback_reasons": ["invalid plan"],
+        "plan_accuracy_by_phrasing": {"id": 1.0, "described": 0.875},
+    }
+    text = "\n".join(planner_comparison(base, llm))
+    assert "| plan accuracy, product described in words | 0.0000 | 0.8750 |" in text
+    assert "| selection regret (WQL vs oracle) | n/a | n/a |" in text
+    assert "0.2500" in text and "invalid plan" in text

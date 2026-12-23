@@ -48,6 +48,44 @@ def _finetune_compare() -> dict[str, Any] | None:
     return json.loads(path.read_text()) if path.exists() else None
 
 
+def planner_comparison(rules: dict[str, Any], llm: dict[str, Any]) -> list[str]:
+    """Table of the rule-based and the LLM planner on the same tasks."""
+
+    def text(value: Any, digits: int = 4) -> str:
+        return "n/a" if value is None else f"{value:.{digits}f}"
+
+    lines = [
+        "## Rule-based vs LLM planner",
+        "",
+        f"LLM: {', '.join(llm['planner_models']) or 'none'}. A plan is correct when the series, "
+        "horizon, interval and split all match the question.",
+        "",
+        "| metric | rules | LLM |",
+        "|---|---:|---:|",
+        f"| runs | {rules['n_runs']} | {llm['n_runs']} |",
+    ]
+    names = {"id": "series id given", "described": "product described in words"}
+    for key, name in names.items():
+        a = rules["plan_accuracy_by_phrasing"].get(key)
+        b = llm["plan_accuracy_by_phrasing"].get(key)
+        if a is not None or b is not None:
+            lines.append(f"| plan accuracy, {name} | {text(a)} | {text(b)} |")
+    for label, key in (
+        ("success rate", "success_rate"),
+        ("fell back to the rules", "planner_fallback_rate"),
+        ("selection regret (WQL vs oracle)", "selection_regret"),
+        ("ensemble regret (WQL vs oracle)", "ensemble_regret"),
+        ("mean latency per task (s)", "mean_latency_seconds"),
+    ):
+        lines.append(f"| {label} | {text(rules[key])} | {text(llm[key])} |")
+    lines += [f"| LLM API cost, all runs (USD) | 0 | {llm['llm_cost_usd']:.4f} |", ""]
+    if llm["fallback_reasons"]:
+        lines += [f"Fallback reasons: {'; '.join(llm['fallback_reasons'])}.", ""]
+    if llm["stopped_early"]:
+        lines += [f"The LLM run stopped early: {llm['stopped_early']}.", ""]
+    return lines
+
+
 def build_summary_markdown(
     summary: dict[str, Any],
     agent: dict[str, Any] | None,
@@ -200,6 +238,10 @@ def build_summary_markdown(
                 f"{task['mean_latency_seconds']:.2f} | {task['mean_cost_usd']:.6f} |"
             )
         lines.append("")
+
+    llm_agent = _load("agent_eval_llm.json")
+    if agent and llm_agent and "plan_accuracy_by_phrasing" in agent:
+        lines += planner_comparison(agent, llm_agent)
 
     availability = manifest.get("model_availability", {})
     if availability:
