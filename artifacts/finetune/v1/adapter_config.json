@@ -32,10 +32,10 @@
   "rank_pattern": {},
   "revision": null,
   "target_modules": [
-    "v",
     "k",
-    "q",
-    "o"
+    "o",
+    "v",
+    "q"
   ],
   "target_parameters": null,
   "task_type": "SEQ_2_SEQ_LM",

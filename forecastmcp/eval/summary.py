@@ -348,11 +348,14 @@ def build_negative_results(
                     "by construction (the selection rule picks that same model)."
                 )
                 continue
-            verdict = "significantly better" if improved else "not significantly better"
+            if entry["crosses_zero"]:
+                verdict = "not significantly different"
+            else:
+                verdict = "significantly better" if improved else "significantly worse"
             lines.append(
                 f"- {dataset}: {pair.replace('_minus_', ' vs ')} WQL delta "
                 f"{entry['delta']:+.4f} [{entry['ci_low']:+.4f}, {entry['ci_high']:+.4f}], "
-                f"{verdict} than {best}."
+                f"{verdict} {'from' if entry['crosses_zero'] else 'than'} {best}."
             )
     if not any_ensemble_win:
         lines.append(
@@ -389,6 +392,16 @@ def build_negative_results(
     lines.append("")
 
     lines.append("## Agent routing cost")
+    llm_agent = _load("agent_eval_llm.json")
+    if agent and llm_agent and None not in (
+        agent.get("selection_regret"), llm_agent.get("selection_regret")
+    ):
+        lines.append(
+            f"- The LLM planner's selection regret is {llm_agent['selection_regret']:+.4f} WQL "
+            f"over {llm_agent['n_oracle_scored_runs']} runs, against "
+            f"{agent['selection_regret']:+.4f} over {agent['n_oracle_scored_runs']} for the "
+            "rules: it is not told how the models have performed."
+        )
     if agent:
         regret = agent.get("selection_regret")
         regret_text = "n/a" if regret is None else f"{regret:+.4f} WQL"

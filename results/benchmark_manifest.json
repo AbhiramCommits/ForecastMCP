@@ -18,8 +18,8 @@
     0.95
   ],
   "datasets": {
-    "synthetic_supply": {
-      "n_series": 50,
+    "m5_items": {
+      "n_series": 100,
       "freq": "D",
       "horizon": 28,
       "n_windows": 6,
@@ -35,15 +35,11 @@
         "seasonal_naive",
         "autoets",
         "autotheta",
-        "seasonal_naive_cov",
         "chronos",
         "chronos-lora-v1"
       ],
       "covariates": [
         "promo",
-        "lead_time_days",
-        "unit_price",
-        "category",
         "day_of_week",
         "month",
         "day_of_year",
@@ -88,11 +84,49 @@
         "sin_week_1",
         "cos_week_1"
       ]
+    },
+    "synthetic_supply": {
+      "n_series": 50,
+      "freq": "D",
+      "horizon": 28,
+      "n_windows": 6,
+      "window_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "models_requested": [
+        "seasonal_naive",
+        "autoets",
+        "autotheta",
+        "seasonal_naive_cov",
+        "chronos"
+      ],
+      "covariates": [
+        "promo",
+        "lead_time_days",
+        "unit_price",
+        "category",
+        "day_of_week",
+        "month",
+        "day_of_year",
+        "is_weekend",
+        "sin_annual_1",
+        "cos_annual_1",
+        "sin_annual_2",
+        "cos_annual_2",
+        "sin_week_1",
+        "cos_week_1"
+      ]
     }
   },
   "unavailable_models": {
-    "synthetic_supply": {},
-    "m4_daily": {}
+    "m5_items": {},
+    "m4_daily": {},
+    "synthetic_supply": {}
   },
   "model_availability": {
     "seasonal_naive": {
