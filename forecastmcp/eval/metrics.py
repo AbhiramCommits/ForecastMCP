@@ -99,10 +99,23 @@ def smape(y_true, y_pred) -> float:
     return float(np.mean(ratio))
 
 
+def inside_interval(y, lower, upper) -> np.ndarray:
+    """Which actuals lie in ``[lower, upper]``, forgiving rounding error only.
+
+    Chronos returns 1e-7 where it means zero, so on days without sales a strict check
+    counts a perfect lower bound as a miss. The tolerance is a millionth of the largest
+    value along the last axis (the forecast steps).
+    """
+    y, lower, upper = (np.asarray(v, dtype=float) for v in (y, lower, upper))
+    largest = np.maximum(np.abs(y), np.maximum(np.abs(lower), np.abs(upper)))
+    tol = 1e-6 * largest.max(axis=-1, keepdims=True)
+    return (y >= lower - tol) & (y <= upper + tol)
+
+
 def interval_coverage(y_true, lower, upper) -> float:
     """Empirical coverage: fraction of actuals inside ``[lower, upper]``."""
     y, lo, hi = _arrays(y_true, lower, upper)
-    return float(np.mean((y >= lo) & (y <= hi)))
+    return float(np.mean(inside_interval(y, lo, hi)))
 
 
 def winkler_score(y_true, lower, upper, nominal: float) -> float:

@@ -22,6 +22,7 @@ from forecastmcp.data.loaders import load_dataset
 from forecastmcp.data.requests import build_window_request
 from forecastmcp.data.splits import eligible_series, holdout_windows
 from forecastmcp.eval.bootstrap import bootstrap_ci
+from forecastmcp.eval.metrics import inside_interval
 from forecastmcp.eval.runner import EVAL_GRID
 from forecastmcp.forecasters.chronos_fm import ChronosForecaster
 from forecastmcp.forecasters.registry import model_configs
@@ -54,7 +55,7 @@ def forecast(requests: list[list], top_k: int, num_samples: int) -> tuple[np.nda
 
 def intervals(y: np.ndarray, lo: np.ndarray, hi: np.ndarray, level: float) -> dict:
     """Coverage with a series-level bootstrap CI, mean width and Winkler score."""
-    inside = ((y >= lo) & (y <= hi)).mean(axis=(0, 2))
+    inside = inside_interval(y, lo, hi).mean(axis=(0, 2))
     alpha = 1 - level
     winkler = hi - lo + 2 / alpha * (np.maximum(lo - y, 0) + np.maximum(y - hi, 0))
     ci = bootstrap_ci(inside, n_resamples=1000, seed=42)
