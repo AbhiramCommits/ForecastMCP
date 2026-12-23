@@ -54,6 +54,28 @@ def test_bolt_gets_no_sampling_arguments():
     assert _predict("amazon/chronos-bolt-tiny", top_k=4096) == {}
 
 
+def test_large_requests_are_split_and_keep_their_order():
+    class Echo:
+        sizes: list[int] = []
+
+        def predict_quantiles(self, contexts, prediction_length, quantile_levels, **sampling):
+            self.sizes.append(len(contexts))
+            last = torch.stack([c[-1] for c in contexts])
+            mean = last[:, None].expand(-1, prediction_length)
+            return mean[..., None].expand(-1, -1, len(quantile_levels)), mean
+
+    model = ChronosForecaster(
+        "chronos", {"checkpoint": "amazon/chronos-t5-tiny", "device": "cpu", "num_samples": 100}
+    )
+    model._pipeline = Echo()
+    requests = [
+        ForecastRequest(series_id=str(i), context=[float(i)] * 30, horizon=4) for i in range(5)
+    ]
+    results = model.predict_many(requests)
+    assert Echo.sizes == [2, 2, 1]
+    assert [r.point[0] for r in results] == [0.0, 1.0, 2.0, 3.0, 4.0]
+
+
 def test_registry_does_not_cut_the_chronos_vocabulary():
     for name in ("chronos", "chronos-small", "chronos-lora-v1"):
         assert model_configs()[name]["top_k"] == 4096
