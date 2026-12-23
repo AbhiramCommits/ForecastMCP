@@ -17,12 +17,23 @@ forecasters:
   moirai: 0.00130
 
 llm:
-  # Anthropic API list prices (USD per 1K tokens) of the planner model, as of 2026-12.
-  model: claude-opus-5-6
-  effort: low  # the plan is a short extraction
-  max_tokens: 4000
-  input_per_1k_usd: 0.004
-  output_per_1k_usd: 0.020
+  # The planner model. FORECASTMCP_LLM_PROVIDER overrides ``provider``.
+  # Prices are list prices in USD per 1K tokens, as of 2026-12.
+  provider: deepseek
+  providers:
+    anthropic:  # credentials: ANTHROPIC_API_KEY or an ``ant`` sign-in
+      model: claude-opus-5-6
+      effort: low  # the plan is a short extraction
+      max_tokens: 4000
+      input_per_1k_usd: 0.004
+      output_per_1k_usd: 0.020
+    deepseek:  # credentials: DEEPSEEK_API_KEY
+      model: deepseek-v4-pro
+      base_url: https://api.deepseek.com/anthropic
+      max_tokens: 1000
+      # Peak prices; off-peak calls cost half, so recorded costs are an upper bound.
+      input_per_1k_usd: 0.00132
+      output_per_1k_usd: 0.00396
 
 budgets:
   max_calls_per_run: 40

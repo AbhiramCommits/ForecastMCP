@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -160,21 +161,63 @@ class PlannerError(RuntimeError):
 
 
 def llm_config() -> dict[str, Any]:
-    return (read_yaml(CONFIGS_DIR / "costs.yaml", default={}) or {}).get("llm", {})
+    """Model, limits and prices of the selected provider, plus its name as ``provider``."""
+    cfg = (read_yaml(CONFIGS_DIR / "costs.yaml", default={}) or {}).get("llm", {})
+    provider = os.environ.get("FORECASTMCP_LLM_PROVIDER") or cfg.get("provider", "anthropic")
+    providers = cfg.get("providers", {})
+    if provider not in providers:
+        raise ValueError(f"unknown LLM provider {provider!r}; choose from {sorted(providers)}")
+    return {"provider": provider, **providers[provider]}
 
 
-def _client(timeout: float) -> Any:
-    """Anthropic client; credentials come from the environment or an ``ant`` sign-in."""
+def _client(cfg: dict[str, Any], timeout: float) -> Any:
+    """API client for the provider. DeepSeek serves the same Messages API at its own URL."""
     if is_offline():
         raise PlannerError("offline mode")
     try:
         import anthropic
     except ImportError as exc:
         raise PlannerError("anthropic is not installed; install the [llm] extra") from exc
+    if cfg["provider"] == "deepseek":
+        key = os.environ.get("DEEPSEEK_API_KEY")
+        if not key:
+            raise PlannerError("DEEPSEEK_API_KEY is not set")
+        return anthropic.Anthropic(api_key=key, base_url=cfg["base_url"], timeout=timeout)
     try:
         return anthropic.Anthropic(timeout=timeout)
     except anthropic.AnthropicError as exc:
         raise PlannerError(f"no client: {type(exc).__name__}") from exc
+
+
+def _ask(client: Any, cfg: dict[str, Any], prompt: str) -> tuple[Any, Any]:
+    """One request. Returns the response and the plan, unvalidated for DeepSeek."""
+    request = {
+        "model": str(cfg["model"]),
+        "max_tokens": int(cfg.get("max_tokens", 4000)),
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    if cfg["provider"] == "deepseek":
+        # DeepSeek ignores output formats, so the plan comes back as a forced tool call,
+        # which it only allows without thinking.
+        response = client.messages.create(
+            **request,
+            thinking={"type": "disabled"},
+            tools=[
+                {
+                    "name": "submit_plan",
+                    "description": "Submit the forecasting plan.",
+                    "input_schema": LLMPlan.model_json_schema(),
+                }
+            ],
+            tool_choice={"type": "tool", "name": "submit_plan"},
+        )
+        return response, next((b.input for b in response.content if b.type == "tool_use"), None)
+    response = client.messages.parse(
+        **request,
+        output_config={"effort": str(cfg.get("effort", "low"))},
+        output_format=LLMPlan,
+    )
+    return response, response.parsed_output
 
 
 def llm_plan(
@@ -184,12 +227,11 @@ def llm_plan(
     available_models: list[str],
     timeout: float = 60.0,
 ) -> Plan:
-    """Ask Claude for a plan. Raises :class:`PlannerError` with the reason on any failure."""
-    client = _client(timeout)
+    """Ask the LLM for a plan. Raises :class:`PlannerError` with the reason on any failure."""
+    cfg = llm_config()
+    client = _client(cfg, timeout)
     import anthropic
 
-    cfg = llm_config()
-    model = str(cfg["model"])
     prompt = (
         "You plan one run of a forecasting agent. Turn the question into a plan.\n"
         f"Question: {question}\nDataset: {dataset}\n"
@@ -202,33 +244,34 @@ def llm_plan(
     )
     started = time.perf_counter()
     try:
-        response = client.messages.parse(
-            model=model,
-            max_tokens=int(cfg.get("max_tokens", 4000)),
-            output_config={"effort": str(cfg.get("effort", "low"))},
-            messages=[{"role": "user", "content": prompt}],
-            output_format=LLMPlan,
-        )
+        response, answer = _ask(client, cfg, prompt)
     except ValueError as exc:  # pydantic.ValidationError and JSON errors are ValueErrors
         raise PlannerError(f"invalid plan: {type(exc).__name__}") from exc
     except anthropic.APIStatusError as exc:
         raise PlannerError(f"API status {exc.status_code}: {type(exc).__name__}") from exc
     except (anthropic.AnthropicError, TypeError) as exc:  # TypeError: no credentials found
         raise PlannerError(f"API call failed: {type(exc).__name__}") from exc
+    # Cached input is reported separately; it is priced like the rest, never too low.
+    input_tokens = response.usage.input_tokens + (
+        getattr(response.usage, "cache_read_input_tokens", 0) or 0
+    )
     usage = LLMUsage(
         model=response.model,
-        input_tokens=response.usage.input_tokens,
+        input_tokens=input_tokens,
         output_tokens=response.usage.output_tokens,
         cost_usd=(
-            response.usage.input_tokens * float(cfg["input_per_1k_usd"])
+            input_tokens * float(cfg["input_per_1k_usd"])
             + response.usage.output_tokens * float(cfg["output_per_1k_usd"])
         )
         / 1000,
         seconds=time.perf_counter() - started,
     )
-    if response.stop_reason != "end_turn" or response.parsed_output is None:
+    if response.stop_reason not in ("end_turn", "tool_use") or answer is None:
         raise PlannerError(f"no usable output: {response.stop_reason}", usage)
-    parsed = response.parsed_output
+    try:
+        parsed = LLMPlan.model_validate(answer)
+    except ValueError as exc:
+        raise PlannerError(f"invalid plan: {type(exc).__name__}", usage) from exc
     if parsed.series_id not in series_ids:
         raise PlannerError(f"unknown series {parsed.series_id!r}", usage)
     unknown = [m for m in parsed.models if m not in available_models]
