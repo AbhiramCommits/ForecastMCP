@@ -138,6 +138,14 @@ def test_deepseek_plan_is_forced_and_checked_against_the_schema(monkeypatch):
     assert plan.llm.cost_usd > 0
 
 
+def test_deepseek_plan_may_come_wrapped(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", "deepseek")
+    _fake_llm(monkeypatch, {"plan": GOOD_PLAN})
+    plan = _make()
+    assert (plan.source, plan.series_id) == ("llm", "S002")
+
+
 def test_deepseek_only_gets_its_own_key(monkeypatch):
     pytest.importorskip("anthropic")
     monkeypatch.delenv("FORECASTMCP_OFFLINE", raising=False)

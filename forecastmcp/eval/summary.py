@@ -36,8 +36,8 @@ def _delta(entry: dict[str, Any], digits: int = 4) -> str:
     )
 
 
-def _load(name: str, root: Path = RESULTS_DIR) -> dict[str, Any] | None:
-    path = root / name
+def _load(name: str) -> dict[str, Any] | None:
+    path = RESULTS_DIR / name
     if not path.exists():
         return None
     return json.loads(path.read_text())
@@ -71,13 +71,16 @@ def planner_comparison(rules: dict[str, Any], llm: dict[str, Any]) -> list[str]:
         if a is not None or b is not None:
             lines.append(f"| plan accuracy, {name} | {text(a)} | {text(b)} |")
     for label, key in (
-        ("success rate", "success_rate"),
+        ("runs that finished", "success_rate"),
+        ("runs that answered the question asked", "answered_rate"),
+        ("runs scored for regret (correct plans only)", "n_oracle_scored_runs"),
         ("fell back to the rules", "planner_fallback_rate"),
         ("selection regret (WQL vs oracle)", "selection_regret"),
         ("ensemble regret (WQL vs oracle)", "ensemble_regret"),
         ("mean latency per task (s)", "mean_latency_seconds"),
     ):
-        lines.append(f"| {label} | {text(rules[key])} | {text(llm[key])} |")
+        digits = 0 if key == "n_oracle_scored_runs" else 4
+        lines.append(f"| {label} | {text(rules[key], digits)} | {text(llm[key], digits)} |")
     lines += [f"| LLM API cost, all runs (USD) | 0 | {llm['llm_cost_usd']:.4f} |", ""]
     if llm["fallback_reasons"]:
         lines += [f"Fallback reasons: {'; '.join(llm['fallback_reasons'])}.", ""]
@@ -199,7 +202,8 @@ def build_summary_markdown(
         lines.append("| metric | value |")
         lines.append("|---|---:|")
         rows = [
-            ("success rate", agent["success_rate"]),
+            ("runs that finished", agent["success_rate"]),
+            ("runs that answered the question asked", agent.get("answered_rate")),
             ("tool-call validity rate", agent["tool_call_validity_rate"]),
             ("selection regret (WQL vs oracle)", agent["selection_regret"]),
             ("ensemble regret (WQL vs oracle)", agent["ensemble_regret"]),

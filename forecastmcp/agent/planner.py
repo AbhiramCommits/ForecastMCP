@@ -219,7 +219,10 @@ def _ask(client: Any, cfg: dict[str, Any], prompt: str) -> tuple[Any, Any]:
             ],
             tool_choice={"type": "tool", "name": "submit_plan"},
         )
-        return response, next((b.input for b in response.content if b.type == "tool_use"), None)
+        answer = next((b.input for b in response.content if b.type == "tool_use"), None)
+        if isinstance(answer, dict) and list(answer) == ["plan"]:
+            answer = answer["plan"]  # about one reply in ten wraps the plan in {"plan": ...}
+        return response, answer
     response = client.messages.parse(
         **request,
         output_config={"effort": str(cfg.get("effort", "low"))},

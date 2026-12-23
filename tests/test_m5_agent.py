@@ -66,7 +66,8 @@ def test_backtest_leaves_out_wql_of_windows_without_sales(monkeypatch):
 
 def test_planner_comparison_reports_both_question_styles():
     base = {
-        "n_runs": 3, "planner_models": [], "success_rate": 1.0, "planner_fallback_rate": 0.0,
+        "n_runs": 3, "planner_models": [], "success_rate": 1.0, "answered_rate": 0.6,
+        "n_oracle_scored_runs": 2, "planner_fallback_rate": 0.0,
         "selection_regret": None, "ensemble_regret": 0.1, "mean_latency_seconds": 2.0,
         "llm_cost_usd": 0.0, "fallback_reasons": [], "stopped_early": "",
         "plan_accuracy_by_phrasing": {"id": 1.0, "described": 0.0},

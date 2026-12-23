@@ -172,7 +172,9 @@ def _run_trial(task: dict[str, Any], trial: int, prefix: str,
         None,
     )
     selection_regret = ensemble_regret = None
-    if ensemble is not None and forecast is not None:
+    correct = plan_matches(result.plan, task)
+    # Regret only means something when the agent forecast what the task asked for.
+    if correct and ensemble is not None and forecast is not None:
         actual = np.asarray(forecast.payload["actual"], dtype=float)
         q = np.asarray(ensemble.payload["quantiles"], dtype=float)
         levels = ensemble.payload["quantile_levels"]
@@ -203,7 +205,7 @@ def _run_trial(task: dict[str, Any], trial: int, prefix: str,
         cost_usd=float(snap["cost_usd"]) + result.plan.llm.cost_usd,
         calls=int(snap["calls"]), error=error,
         planner=result.plan.source, planner_model=result.plan.llm.model,
-        plan_correct=plan_matches(result.plan, task),
+        plan_correct=correct,
         phrasing=task.get("phrasing", "id"),
         fallback_reason=result.plan.fallback_reason,
         llm_input_tokens=result.plan.llm.input_tokens,
@@ -308,6 +310,7 @@ def run_agent_eval(
         "trials_per_task": trials,
         "n_runs": len(results),
         "success_rate": float(frame["success"].mean()),
+        "answered_rate": float((frame["success"] & frame["plan_correct"]).mean()),
         "tool_call_validity_rate": float(frame["tool_call_validity_rate"].mean()),
         "unsupported_number_rate": float(frame["unsupported_number_rate"].mean()),
         "budget_adherence_rate": float(frame["budget_adherent"].mean()),

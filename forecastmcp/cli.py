@@ -400,6 +400,7 @@ def eval_agents_cmd(
         ["planner_fallback_rate", summary["planner_fallback_rate"]],
         ["llm_cost_usd", summary["llm_cost_usd"]],
         ["success_rate", summary["success_rate"]],
+        ["answered_rate", summary["answered_rate"]],
         ["tool_call_validity_rate", summary["tool_call_validity_rate"]],
         ["unsupported_number_rate", summary["unsupported_number_rate"]],
         ["budget_adherence_rate", summary["budget_adherence_rate"]],
