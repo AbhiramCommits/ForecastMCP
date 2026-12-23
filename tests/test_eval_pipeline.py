@@ -98,6 +98,14 @@ def test_full_eval_pipeline(temp_eval, monkeypatch):
     assert agent_summary["recovery_rate"] == 1.0
     assert agent_summary["n_oracle_scored_runs"] == 1
     assert agent_summary["selection_regret"] is not None
+    assert agent_summary["planner"] == "rules"
+    assert agent_summary["plan_accuracy"] == 1.0
+    with pytest.raises(RuntimeError, match="LLM planner did not run"):
+        agent_eval.run_agent_eval(tasks_path=tasks_file, trials=1, prefix="x", planner="llm")
+    with pytest.raises(RuntimeError, match="spending cap"):
+        agent_eval.run_agent_eval(
+            tasks_path=tasks_file, trials=1, prefix="y", planner="llm", max_llm_usd=0.0
+        )
 
     summary_path, negative_path = summary_module.write_outputs()
     text = summary_path.read_text()

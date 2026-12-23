@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+from types import SimpleNamespace
 
+import pytest
+
+from forecastmcp.agent import planner
 from forecastmcp.agent.loop import ContextWindow, ForecastAgent
 from forecastmcp.agent.planner import (
     detect_horizon,
@@ -46,9 +50,63 @@ def test_planner_horizon_and_quantile_parsing():
     assert detect_quantiles("95% interval") == [0.025, 0.5, 0.975]
 
 
-def test_make_plan_falls_back_without_api_key(monkeypatch):
-    """With no key, make_plan returns the deterministic rule-based plan."""
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+def _fake_llm(monkeypatch, plan, stop_reason="end_turn"):
+    """Stand in for the API: no test may make a paid call."""
+    response = SimpleNamespace(
+        model="fake-model",
+        stop_reason=stop_reason,
+        parsed_output=plan,
+        usage=SimpleNamespace(input_tokens=1000, output_tokens=100),
+    )
+    messages = SimpleNamespace(parse=lambda **kwargs: response)
+    monkeypatch.setattr(planner, "_client", lambda timeout: SimpleNamespace(messages=messages))
+
+
+def _make(question="Forecast S002 for the next 2 weeks"):
+    return make_plan(question, "synthetic_supply", ["S001", "S002"], ["seasonal_naive", "autotheta"])
+
+
+def test_llm_plan_records_model_tokens_and_cost(monkeypatch):
+    pytest.importorskip("anthropic")
+    good = planner.LLMPlan(
+        series_id="S002", horizon=14, quantile_levels=[0.1, 0.5, 0.9],
+        models=["seasonal_naive", "autotheta"],
+    )
+    _fake_llm(monkeypatch, good)
+    plan = _make()
+    assert (plan.source, plan.llm.model, plan.fallback_reason) == ("llm", "fake-model", "")
+    cfg = planner.llm_config()
+    assert plan.llm.cost_usd == pytest.approx(
+        cfg["input_per_1k_usd"] + 0.1 * cfg["output_per_1k_usd"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "stop_reason", "reason"),
+    [
+        ({"series_id": "S999"}, "end_turn", "unknown series"),
+        ({"models": ["seasonal_naive", "made-up"]}, "end_turn", "unknown models"),
+        ({}, "refusal", "refusal"),
+    ],
+)
+def test_unusable_llm_plan_falls_back_with_reason_and_cost(
+    monkeypatch, changes, stop_reason, reason
+):
+    pytest.importorskip("anthropic")
+    fields = {
+        "series_id": "S002", "horizon": 14, "quantile_levels": [0.1, 0.5, 0.9],
+        "models": ["seasonal_naive", "autotheta"],
+    }
+    _fake_llm(monkeypatch, planner.LLMPlan(**(fields | changes)), stop_reason)
+    plan = _make()
+    assert plan.source == "rules"
+    assert reason in plan.fallback_reason
+    assert plan.llm.cost_usd > 0
+
+
+def test_make_plan_falls_back_offline(monkeypatch):
+    """Offline, make_plan never reaches the API and says why the rules ran."""
+    monkeypatch.setenv("FORECASTMCP_OFFLINE", "1")
     plan = make_plan(
         "Forecast S002 for the next 2 weeks with an 80% interval",
         "synthetic_supply",
@@ -56,6 +114,7 @@ def test_make_plan_falls_back_without_api_key(monkeypatch):
         ["seasonal_naive", "autotheta"],
     )
     assert plan.source == "rules"
+    assert plan.fallback_reason == "offline mode"
     assert plan.series_id == "S002"
     assert len(plan.models) >= 2
     assert all(m in {"seasonal_naive", "autotheta"} for m in plan.models)

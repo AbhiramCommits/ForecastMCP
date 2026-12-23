@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from forecastmcp.agent.loop import ForecastAgent
+from forecastmcp.agent.planner import Plan, llm_config
 from forecastmcp.agent.report import unsupported_number_rate
 from forecastmcp.config import CONFIGS_DIR, RESULTS_DIR, is_offline, read_yaml
 from forecastmcp.data.store import get_store
@@ -39,6 +40,25 @@ class TrialResult:
     cost_usd: float
     calls: int
     error: str = ""
+    planner: str = "none"  # the planner whose plan ran: "rules" or "llm"
+    planner_model: str = ""
+    plan_correct: bool = False
+    fallback_reason: str = ""
+    llm_input_tokens: int = 0
+    llm_output_tokens: int = 0
+    llm_cost_usd: float = 0.0
+
+
+def plan_matches(plan: Plan, task: dict[str, Any]) -> bool:
+    """Did the planner extract what the question asked for?"""
+    return (
+        plan.series_id == task["series_id"]
+        and plan.dataset == task["dataset"]
+        and plan.horizon == int(task["horizon"])
+        and plan.window_id == int(task["window_id"])
+        and len(plan.quantile_levels) == len(task["quantiles"])
+        and bool(np.allclose(plan.quantile_levels, task["quantiles"]))
+    )
 
 
 def _benchmark_run_id(summary_path: Path) -> str | None:
@@ -94,13 +114,13 @@ def _oracle_wql(
 
 
 def _run_trial(task: dict[str, Any], trial: int, prefix: str,
-               oracle_run: str | None) -> TrialResult:
+               oracle_run: str | None, planner: str = "rules") -> TrialResult:
     runtime = ToolRuntime(
         run_id=f"{prefix}-{task['id']}-t{trial}", role="analyst"
     )
     if task.get("inject_failure"):
         runtime.inject_failure("forecast", "injected fault for recovery evaluation")
-    agent = ForecastAgent(runtime=runtime, prefer_llm=False)
+    agent = ForecastAgent(runtime=runtime, prefer_llm=planner == "llm")
     success = False
     result = None
     error = ""
@@ -177,8 +197,15 @@ def _run_trial(task: dict[str, Any], trial: int, prefix: str,
         tool_call_validity_rate=validity, budget_adherent=budget_ok,
         recovery=recovery, selection_regret=selection_regret,
         ensemble_regret=ensemble_regret,
-        latency_seconds=float(snap["elapsed_seconds"]), cost_usd=float(snap["cost_usd"]),
+        latency_seconds=float(snap["elapsed_seconds"]),
+        cost_usd=float(snap["cost_usd"]) + result.plan.llm.cost_usd,
         calls=int(snap["calls"]), error=error,
+        planner=result.plan.source, planner_model=result.plan.llm.model,
+        plan_correct=plan_matches(result.plan, task),
+        fallback_reason=result.plan.fallback_reason,
+        llm_input_tokens=result.plan.llm.input_tokens,
+        llm_output_tokens=result.plan.llm.output_tokens,
+        llm_cost_usd=result.plan.llm.cost_usd,
     )
 
 
@@ -188,8 +215,17 @@ def run_agent_eval(
     limit: int | None = None,
     prefix: str = "agenteval",
     benchmark_run_id: str | None = None,
+    planner: str = "rules",
+    max_llm_usd: float = 1.0,
 ) -> dict[str, Any]:
-    """Run every task ``trials`` times and score the harness."""
+    """Run every task ``trials`` times and score the harness.
+
+    ``planner="llm"`` writes ``agent_eval_llm.*`` next to the rule-based results. It stops
+    before a call that could pass ``max_llm_usd``, and when the first run fell back to the
+    rules, because then nothing about the LLM is being measured.
+    """
+    if planner not in ("rules", "llm"):
+        raise ValueError(f"unknown planner {planner!r}")
     payload = read_yaml(tasks_path, default=None) or {}
     tasks = list(payload.get("tasks", []))
     if limit:
@@ -197,14 +233,30 @@ def run_agent_eval(
     if not tasks:
         raise FileNotFoundError(f"no tasks in {tasks_path}")
     run_id = benchmark_run_id or _benchmark_run_id(RESULTS_DIR / "summary.json")
-    results = [
-        _run_trial(task, trial, prefix, run_id)
-        for task in tasks
-        for trial in range(trials)
-    ]
+    cfg = llm_config()
+    call_limit = int(cfg.get("max_tokens", 4000)) * float(cfg.get("output_per_1k_usd", 0)) / 1000
+    call_limit += 0.02  # input tokens
+    results: list[TrialResult] = []
+    stopped = ""
+    for trial in range(trials):
+        for task in tasks:
+            if planner == "llm" and sum(r.llm_cost_usd for r in results) + call_limit > max_llm_usd:
+                stopped = f"spending cap of {max_llm_usd} USD"
+                break
+            results.append(_run_trial(task, trial, prefix, run_id, planner))
+            if planner == "llm" and len(results) == 1 and results[0].planner != "llm":
+                raise RuntimeError(
+                    "the LLM planner did not run: "
+                    f"{results[0].fallback_reason or results[0].error}"
+                )
+        if stopped:
+            break
+    if not results:
+        raise RuntimeError(f"no run fits the {stopped}")
     frame = pd.DataFrame([r.__dict__ for r in results])
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(RESULTS_DIR / "agent_eval.csv", index=False)
+    name = "agent_eval" if planner == "rules" else f"agent_eval_{planner}"
+    frame.to_csv(RESULTS_DIR / f"{name}.csv", index=False)
 
     def _mean(column: str) -> float | None:
         values = frame[column].dropna()
@@ -235,6 +287,16 @@ def run_agent_eval(
     injected = frame[frame["recovery"].notna()]
     summary = {
         "run_id": prefix,
+        "planner": planner,
+        "planner_models": sorted({r.planner_model for r in results if r.planner_model}),
+        "planner_fallback_rate": float(np.mean([r.planner != planner for r in results])),
+        "fallback_reasons": sorted({r.fallback_reason for r in results if r.fallback_reason}),
+        "plan_accuracy": float(frame["plan_correct"].mean()),
+        "distinct_model_sets": int(frame["chosen_model"].nunique()),
+        "llm_input_tokens": int(frame["llm_input_tokens"].sum()),
+        "llm_output_tokens": int(frame["llm_output_tokens"].sum()),
+        "llm_cost_usd": float(frame["llm_cost_usd"].sum()),
+        "stopped_early": stopped,
         "benchmark_run_id": run_id,
         "n_tasks": len(tasks),
         "trials_per_task": trials,
@@ -261,5 +323,5 @@ def run_agent_eval(
         "errors": frame[frame["error"] != ""]["error"].tolist()[:10],
         "offline": is_offline(),
     }
-    (RESULTS_DIR / "agent_eval.json").write_text(json.dumps(summary, indent=2, default=float))
+    (RESULTS_DIR / f"{name}.json").write_text(json.dumps(summary, indent=2, default=float))
     return summary

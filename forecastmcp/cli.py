@@ -373,6 +373,8 @@ def eval_agents_cmd(
     limit: int | None = typer.Option(None, "--limit", min=1, help="Limit number of tasks."),
     prefix: str = typer.Option("agenteval", "--prefix", help="Run id prefix."),
     benchmark_run: str | None = typer.Option(None, "--benchmark-run", help="Oracle run id."),
+    planner: str = typer.Option("rules", "--planner", help="rules or llm (paid API calls)."),
+    max_llm_usd: float = typer.Option(1.0, "--max-llm-usd", help="Spending cap for --planner llm."),
 ) -> None:
     """Score the agent harness on verifiable holdout tasks."""
     from pathlib import Path
@@ -389,8 +391,14 @@ def eval_agents_cmd(
         limit=limit,
         prefix=prefix,
         benchmark_run_id=benchmark_run,
+        planner=planner,
+        max_llm_usd=max_llm_usd,
     )
     rows = [
+        ["planner", summary["planner"]],
+        ["plan_accuracy", summary["plan_accuracy"]],
+        ["planner_fallback_rate", summary["planner_fallback_rate"]],
+        ["llm_cost_usd", summary["llm_cost_usd"]],
         ["success_rate", summary["success_rate"]],
         ["tool_call_validity_rate", summary["tool_call_validity_rate"]],
         ["unsupported_number_rate", summary["unsupported_number_rate"]],

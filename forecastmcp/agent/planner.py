@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import json
-import os
 import re
-import urllib.request
+import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from forecastmcp.config import CONFIGS_DIR, read_yaml
+from forecastmcp.config import CONFIGS_DIR, is_offline, read_yaml
 from forecastmcp.forecasters.registry import availability
 
 DEFAULT_MODELS = ["seasonal_naive", "autoets", "chronos"]
@@ -27,8 +25,19 @@ class LLMPlan(BaseModel):
     horizon: int = Field(ge=1, le=365)
     quantile_levels: list[float] = Field(min_length=3)
     models: list[str] = Field(min_length=2)
-    method: str = "inverse_error"
+    method: Literal["vincentization", "inverse_error", "best_on_backtest"] = "inverse_error"
     window_id: int | None = None
+
+
+@dataclass
+class LLMUsage:
+    """What one planner call used. ``model`` is the model that answered."""
+
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    seconds: float = 0.0
 
 
 @dataclass
@@ -46,6 +55,8 @@ class Plan:
     source: str = "rules"
     run_id: str = ""
     notes: list[str] = field(default_factory=list)
+    llm: LLMUsage = field(default_factory=LLMUsage)
+    fallback_reason: str = ""  # why the rules ran although the LLM was asked first
 
 
 def detect_dataset(question: str) -> str:
@@ -140,8 +151,30 @@ def rule_based_plan(
     )
 
 
-def _llm_config() -> dict[str, Any]:
+class PlannerError(RuntimeError):
+    """The LLM planner gave no usable plan; ``usage`` is what the attempt cost."""
+
+    def __init__(self, reason: str, usage: LLMUsage | None = None):
+        super().__init__(reason)
+        self.usage = usage or LLMUsage()
+
+
+def llm_config() -> dict[str, Any]:
     return (read_yaml(CONFIGS_DIR / "costs.yaml", default={}) or {}).get("llm", {})
+
+
+def _client(timeout: float) -> Any:
+    """Anthropic client; credentials come from the environment or an ``ant`` sign-in."""
+    if is_offline():
+        raise PlannerError("offline mode")
+    try:
+        import anthropic
+    except ImportError as exc:
+        raise PlannerError("anthropic is not installed; install the [llm] extra") from exc
+    try:
+        return anthropic.Anthropic(timeout=timeout)
+    except anthropic.AnthropicError as exc:
+        raise PlannerError(f"no client: {type(exc).__name__}") from exc
 
 
 def llm_plan(
@@ -149,70 +182,61 @@ def llm_plan(
     dataset: str,
     series_ids: list[str],
     available_models: list[str],
-    timeout: float = 30.0,
-) -> Plan | None:
-    """Ask the Anthropic Messages API for a strict JSON plan.
+    timeout: float = 60.0,
+) -> Plan:
+    """Ask Claude for a plan. Raises :class:`PlannerError` with the reason on any failure."""
+    client = _client(timeout)
+    import anthropic
 
-    Returns ``None`` on any failure (no key, network error, invalid JSON, schema
-    violation) so the caller can fall back to the deterministic planner.
-    """
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        return None
-    cfg = _llm_config()
+    cfg = llm_config()
+    model = str(cfg["model"])
     prompt = (
-        "You are the planner for a forecasting agent. Return ONLY JSON with keys "
-        "series_id, dataset, horizon, quantile_levels, models, method. "
+        "You plan one run of a forecasting agent. Turn the question into a plan.\n"
         f"Question: {question}\nDataset: {dataset}\n"
         f"Series ids (first 50): {series_ids[:50]}\n"
         f"Available models: {available_models}\n"
-        "models must contain at least two names from the available list. method must be "
-        "vincentization, inverse_error or best_on_backtest. Include window_id when the "
-        "question names a split."
+        "horizon is in days. quantile_levels are the bounds of the requested central interval "
+        "plus the median, in ascending order. models: choose at least two from the available "
+        "list. method is vincentization, inverse_error or best_on_backtest. Set window_id to "
+        "the split the question names, or null."
     )
-    body = json.dumps(
-        {
-            "model": cfg.get("model", "claude-sonnet-4-5"),
-            "max_tokens": 400,
-            "temperature": 0,
-            "messages": [{"role": "user", "content": prompt}],
-        }
-    ).encode()
-    request = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=body,
-        headers={
-            "content-type": "application/json",
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-        },
-        method="POST",
-    )
+    started = time.perf_counter()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = json.loads(response.read().decode())
-        text = "".join(
-            block.get("text", "") for block in payload.get("content", []) if block.get("type") == "text"
+        response = client.messages.parse(
+            model=model,
+            max_tokens=int(cfg.get("max_tokens", 4000)),
+            output_config={"effort": str(cfg.get("effort", "low"))},
+            messages=[{"role": "user", "content": prompt}],
+            output_format=LLMPlan,
         )
-        start, end = text.find("{"), text.rfind("}")
-        if start < 0 or end <= start:
-            return None
-        parsed = LLMPlan.model_validate(json.loads(text[start : end + 1]))
-        if parsed.series_id not in series_ids or any(m not in available_models for m in parsed.models):
-            return None
-        return Plan(
-            question=question,
-            dataset=parsed.dataset,
-            series_id=parsed.series_id,
-            horizon=parsed.horizon,
-            quantile_levels=parsed.quantile_levels,
-            models=parsed.models,
-            method=parsed.method,
-            window_id=parsed.window_id,
-            source="llm",
+    except ValueError as exc:  # pydantic.ValidationError and JSON errors are ValueErrors
+        raise PlannerError(f"invalid plan: {type(exc).__name__}") from exc
+    except anthropic.APIStatusError as exc:
+        raise PlannerError(f"API status {exc.status_code}: {type(exc).__name__}") from exc
+    except (anthropic.AnthropicError, TypeError) as exc:  # TypeError: no credentials found
+        raise PlannerError(f"API call failed: {type(exc).__name__}") from exc
+    usage = LLMUsage(
+        model=response.model,
+        input_tokens=response.usage.input_tokens,
+        output_tokens=response.usage.output_tokens,
+        cost_usd=(
+            response.usage.input_tokens * float(cfg["input_per_1k_usd"])
+            + response.usage.output_tokens * float(cfg["output_per_1k_usd"])
         )
-    except Exception:
-        return None
+        / 1000,
+        seconds=time.perf_counter() - started,
+    )
+    if response.stop_reason != "end_turn" or response.parsed_output is None:
+        raise PlannerError(f"no usable output: {response.stop_reason}", usage)
+    parsed = response.parsed_output
+    if parsed.series_id not in series_ids:
+        raise PlannerError(f"unknown series {parsed.series_id!r}", usage)
+    unknown = [m for m in parsed.models if m not in available_models]
+    if unknown:
+        raise PlannerError(f"unknown models {unknown}", usage)
+    return Plan(
+        question=question, source="llm", llm=usage, **parsed.model_dump(),
+    )
 
 
 def make_plan(
@@ -222,12 +246,16 @@ def make_plan(
     available_models: list[str],
     prefer_llm: bool = True,
 ) -> Plan:
-    """Try the LLM planner first, always falling back to deterministic rules."""
+    """Try the LLM planner first; fall back to the rules and record why."""
+    failure: PlannerError | None = None
     if prefer_llm:
-        plan = llm_plan(question, dataset, series_ids, available_models)
-        if plan is not None:
-            return plan
+        try:
+            return llm_plan(question, dataset, series_ids, available_models)
+        except PlannerError as exc:
+            failure = exc
     plan = rule_based_plan(question, dataset, series_ids)
+    if failure is not None:
+        plan.fallback_reason, plan.llm = str(failure), failure.usage
     plan.models = [m for m in plan.models if m in available_models][:3]
     if len(plan.models) < 2:
         for fallback in available_models:
