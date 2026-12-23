@@ -236,6 +236,14 @@ Tool surface and roles:
 
 ## What I learned
 
-- TODO
-- TODO
-- TODO
+- **A perfect score can mean the test is too easy.** My first agent evaluation scored 100% because a rule-based planner was
+  answering questions written in the format it expected. When I added questions that describe a product in words, the rules got
+  0 of 24 right and the LLM got 24 of 24.
+- **Understanding a question and choosing a model are separate skills.** The LLM planned every question correctly but chose
+  forecasters worse than my fixed rule did. I never told it how each model had performed, so that is what I would try next.
+- **I should check the metric before blaming the model.** Chronos looked badly calibrated on M5 at 50% coverage, but much of that
+  was my code counting a rounding error of 1e-7 as a miss. The real problem was smaller: too few samples and cut-off tails.
+- **Leakage can hide in small places.** My ensemble weights were using the same window I was scoring. I now compute them from
+  earlier windows only.
+- **"Best model" depends on the metric.** On M5, Chronos had the best CRPS and AutoETS the best MASE among the single models, so I
+  report both.
