@@ -13,3 +13,7 @@ datasets:
     max_series: 23
     models: [seasonal_naive, autoets, autotheta, chronos]
     ensembles: [ensemble_vincentization, ensemble_best_on_backtest, ensemble_inverse_error]
+  m5_items:
+    max_series: 100
+    models: [seasonal_naive, autoets, autotheta, chronos]
+    ensembles: [ensemble_vincentization, ensemble_best_on_backtest, ensemble_inverse_error]

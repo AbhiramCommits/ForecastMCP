@@ -18,12 +18,13 @@ echo "[reproduce] seeds: FORECASTMCP_SEED=$FORECASTMCP_SEED PYTHONHASHSEED=$PYTH
 
 "$FC" data prepare --dataset synthetic_supply
 "$FC" data prepare --dataset m4_daily
+"$FC" data prepare --dataset m5_items
 
 if [[ "${SKIP_FINETUNE:-0}" != "1" ]]; then
   "$FC" finetune --dataset synthetic_supply --tag v1 --config configs/finetune.yaml
 fi
 
-"$FC" bench --run-id benchmark --series 50 --windows 6 --resamples 1000
+"$FC" bench --run-id benchmark --windows 6 --resamples 1000
 "$FC" finetune compare --tag v1 --series 20 --windows 6
 "$FC" eval agents --trials 3 --prefix agenteval --benchmark-run benchmark
 "$FC" eval plots

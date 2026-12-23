@@ -53,6 +53,8 @@ def dynamic_config(name: str) -> dict[str, Any] | None:
         "context_length": 512,
         "device": "cpu",
         "cost_per_call_usd": 0.00042,
+        "num_samples": 100,
+        "top_k": 4096,
         "supports_covariates": False,
         "training_domain": f"Chronos T5 tiny LoRA adapter {tag}",
         "description": f"Domain-adapted Chronos adapter trained under tag {tag}.",

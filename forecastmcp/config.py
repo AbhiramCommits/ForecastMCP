@@ -73,7 +73,7 @@ class DatasetSpec:
     """Static metadata about a supported dataset."""
 
     name: str
-    kind: str  # "synthetic" | "gluonts"
+    kind: str  # "synthetic" | "gluonts" | "m5"
     freq: str
     horizon: int = DEFAULT_HORIZON
     n_windows: int = DEFAULT_N_WINDOWS
@@ -100,6 +100,18 @@ DATASET_SPECS: dict[str, DatasetSpec] = {
         n_windows=6,
         max_series=int(os.environ.get("FORECASTMCP_M4_SERIES", "50")),
         description="M4 daily competition series (deterministic head subset).",
+    ),
+    "m5_items": DatasetSpec(
+        name="m5_items",
+        kind="m5",
+        freq="D",
+        horizon=28,
+        n_windows=6,
+        max_series=100,
+        description=(
+            "M5 competition: daily unit sales of single products in single Walmart stores, "
+            "a seeded random sample of products that sold at least one unit a day."
+        ),
     ),
     "electricity": DatasetSpec(
         name="electricity",

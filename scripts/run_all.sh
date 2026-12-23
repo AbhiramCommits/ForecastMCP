@@ -22,6 +22,7 @@ echo "[run_all] preparing data (offline=${OFFLINE})"
 "$FC" data prepare --dataset synthetic_supply
 if [[ "$OFFLINE" != "1" ]]; then
   "$FC" data prepare --dataset m4_daily || echo "[run_all] m4_daily unavailable; continuing"
+  "$FC" data prepare --dataset m5_items || echo "[run_all] m5_items unavailable; continuing"
 fi
 
 if [[ "$FAST" == "1" ]]; then
@@ -30,7 +31,7 @@ if [[ "$FAST" == "1" ]]; then
     --models seasonal_naive,autoets --series 20 --windows 6 --resamples 200 --fast
 else
   echo "[run_all] full benchmark"
-  "$FC" bench --run-id "$RUN_ID" --series 50 --windows 6 --resamples 1000
+  "$FC" bench --run-id "$RUN_ID" --windows 6 --resamples 1000
 fi
 
 if [[ "$OFFLINE" != "1" && -f artifacts/finetune/v1/model_card.json && "$FAST" != "1" ]]; then
