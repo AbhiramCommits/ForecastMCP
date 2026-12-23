@@ -172,7 +172,7 @@ class EnsembleOutput(BaseModel):
 class MetricValue(BaseModel):
     """One aggregated metric with an optional bootstrap CI."""
 
-    value: float
+    value: float | None  # None when undefined, such as WQL without any sales
     ci_low: float | None = None
     ci_high: float | None = None
 

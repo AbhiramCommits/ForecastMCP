@@ -41,7 +41,7 @@ fi
 
 if [[ "$FAST" == "1" ]]; then
   echo "[run_all] agent harness evaluation (fast)"
-  "$FC" eval agents --trials 1 --limit 3 --prefix agenteval-fast --benchmark-run "$RUN_ID"
+  "$FC" eval agents --tasks configs/agent_tasks_synthetic.yaml --trials 1 --limit 3 --prefix agenteval-fast --benchmark-run "$RUN_ID"
 else
   echo "[run_all] agent harness evaluation"
   "$FC" eval agents --trials 3 --prefix agenteval --benchmark-run "$RUN_ID"

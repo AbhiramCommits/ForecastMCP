@@ -94,6 +94,7 @@ def test_llm_plan_records_model_tokens_and_cost(monkeypatch, provider):
     _fake_llm(monkeypatch, GOOD_PLAN)
     plan = _make()
     assert (plan.source, plan.llm.model, plan.fallback_reason) == ("llm", "fake-model", "")
+    assert plan.dataset == "synthetic_supply"
     cfg = planner.llm_config()
     assert plan.llm.cost_usd == pytest.approx(
         cfg["input_per_1k_usd"] + 0.1 * cfg["output_per_1k_usd"]
@@ -117,6 +118,13 @@ def test_unusable_llm_plan_falls_back_with_reason_and_cost(
     assert plan.source == "rules"
     assert reason in plan.fallback_reason
     assert plan.llm.cost_usd > 0
+
+
+def test_llm_plan_keeps_the_dataset_the_series_came_from(monkeypatch, provider):
+    pytest.importorskip("anthropic")
+    _fake_llm(monkeypatch, GOOD_PLAN)
+    plan = make_plan("q", "m5_items", ["S002"], ["seasonal_naive", "autotheta"])
+    assert (plan.source, plan.dataset) == ("llm", "m5_items")
 
 
 def test_deepseek_plan_is_forced_and_checked_against_the_schema(monkeypatch):

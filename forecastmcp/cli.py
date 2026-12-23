@@ -261,7 +261,7 @@ def forecast_cmd(
 @finetune_app.callback(invoke_without_command=True)
 def finetune_root(
     ctx: typer.Context,
-    dataset: str = typer.Option("synthetic_supply", "--dataset", "-d", help="Training dataset."),
+    dataset: str | None = typer.Option(None, "--dataset", "-d", help="Override the dataset."),
     tag: str = typer.Option("v1", "--tag", help="Adapter tag / output folder."),
     config: str = typer.Option("configs/finetune.yaml", "--config", help="Fine-tune YAML."),
 ) -> None:

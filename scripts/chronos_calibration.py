@@ -129,7 +129,7 @@ def study(dataset: str, max_series: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--datasets", nargs="+", default=["synthetic_supply", "m4_daily", "m5_items"])
+    parser.add_argument("--datasets", nargs="+", default=["m5_items", "m4_daily", "synthetic_supply"])
     parser.add_argument("--max-series", type=int, default=50)
     parser.add_argument("--output", type=Path, default=RESULTS_DIR / "chronos_calibration.json")
     args = parser.parse_args()

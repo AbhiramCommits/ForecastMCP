@@ -17,12 +17,14 @@ DEFAULT_MODELS = ["seasonal_naive", "autoets", "chronos"]
 
 
 class LLMPlan(BaseModel):
-    """Strict schema for a plan returned by the LLM planner."""
+    """Strict schema for a plan returned by the LLM planner.
+
+    The dataset is not part of it: the agent picks it before listing the series.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     series_id: str = Field(min_length=1)
-    dataset: str = "synthetic_supply"
     horizon: int = Field(ge=1, le=365)
     quantile_levels: list[float] = Field(min_length=3)
     models: list[str] = Field(min_length=2)
@@ -60,9 +62,15 @@ class Plan:
     fallback_reason: str = ""  # why the rules ran although the LLM was asked first
 
 
+#: An M5 product in one store, such as FOODS_1_018_CA_3.
+M5_ID = re.compile(r"\b(?:FOODS|HOBBIES|HOUSEHOLD)_\d_\d{3}_[A-Z]{2}_\d\b", re.IGNORECASE)
+
+
 def detect_dataset(question: str) -> str:
     """Infer the dataset name from the question text."""
     q = question.lower()
+    if "m5" in q or "walmart" in q or M5_ID.search(question):
+        return "m5_items"
     if "m4" in q:
         return "m4_daily"
     if "electric" in q:
@@ -130,7 +138,7 @@ def rule_based_plan(
 ) -> Plan:
     """Deterministic planner that always works without an API key."""
     series_id = default_series
-    match = re.search(r"\bS\d{3}\b", question, re.IGNORECASE)
+    match = M5_ID.search(question) or re.search(r"\bS\d{3}\b", question, re.IGNORECASE)
     if match:
         candidate = match.group(0).upper()
         if not series_ids or candidate in series_ids:
@@ -235,7 +243,7 @@ def llm_plan(
     prompt = (
         "You plan one run of a forecasting agent. Turn the question into a plan.\n"
         f"Question: {question}\nDataset: {dataset}\n"
-        f"Series ids (first 50): {series_ids[:50]}\n"
+        f"Series ids: {series_ids}\n"
         f"Available models: {available_models}\n"
         "horizon is in days. quantile_levels are the bounds of the requested central interval "
         "plus the median, in ascending order. models: choose at least two from the available "
@@ -278,7 +286,7 @@ def llm_plan(
     if unknown:
         raise PlannerError(f"unknown models {unknown}", usage)
     return Plan(
-        question=question, source="llm", llm=usage, **parsed.model_dump(),
+        question=question, dataset=dataset, source="llm", llm=usage, **parsed.model_dump(),
     )
 
 

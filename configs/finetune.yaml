@@ -1,13 +1,13 @@
-# CPU/MPS fine-tuning profile: Chronos T5 tiny + LoRA, targeting well under 20 minutes.
+# CPU/MPS fine-tuning profile: Chronos T5 tiny + LoRA, targeting about 20 minutes.
 tag: v1
 base_checkpoint: amazon/chronos-t5-tiny
-dataset: synthetic_supply
+dataset: m5_items
 window_id: 1
 context_length: 512
 horizon: 64
-max_windows: 320
+max_windows: 640
 val_fraction: 0.15
-series_limit: 60
+series_limit: 100
 lora:
   r: 4
   alpha: 8

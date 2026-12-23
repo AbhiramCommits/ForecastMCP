@@ -43,6 +43,7 @@ class TrialResult:
     planner: str = "none"  # the planner whose plan ran: "rules" or "llm"
     planner_model: str = ""
     plan_correct: bool = False
+    phrasing: str = "id"  # "id": the question names the series id; "described": in words
     fallback_reason: str = ""
     llm_input_tokens: int = 0
     llm_output_tokens: int = 0
@@ -143,6 +144,7 @@ def _run_trial(task: dict[str, Any], trial: int, prefix: str,
             budget_adherent=False, recovery=False if task.get("inject_failure") else None,
             selection_regret=None, ensemble_regret=None, latency_seconds=0.0,
             cost_usd=0.0, calls=runtime.attempts, error=error,
+            phrasing=task.get("phrasing", "id"),
         )
     records = [{"tool": c.tool, "call_id": c.call_id, "payload": c.payload} for c in result.calls]
     unsupported = unsupported_number_rate(result.report, records)
@@ -202,6 +204,7 @@ def _run_trial(task: dict[str, Any], trial: int, prefix: str,
         calls=int(snap["calls"]), error=error,
         planner=result.plan.source, planner_model=result.plan.llm.model,
         plan_correct=plan_matches(result.plan, task),
+        phrasing=task.get("phrasing", "id"),
         fallback_reason=result.plan.fallback_reason,
         llm_input_tokens=result.plan.llm.input_tokens,
         llm_output_tokens=result.plan.llm.output_tokens,
@@ -292,6 +295,9 @@ def run_agent_eval(
         "planner_fallback_rate": float(np.mean([r.planner != planner for r in results])),
         "fallback_reasons": sorted({r.fallback_reason for r in results if r.fallback_reason}),
         "plan_accuracy": float(frame["plan_correct"].mean()),
+        "plan_accuracy_by_phrasing": {
+            str(k): float(v) for k, v in frame.groupby("phrasing")["plan_correct"].mean().items()
+        },
         "distinct_model_sets": int(frame["chosen_model"].nunique()),
         "llm_input_tokens": int(frame["llm_input_tokens"].sum()),
         "llm_output_tokens": int(frame["llm_output_tokens"].sum()),

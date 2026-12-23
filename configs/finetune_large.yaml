@@ -1,7 +1,7 @@
 # GPU profile for a larger Chronos checkpoint and adapter. Not run by default.
 tag: v1-large
 base_checkpoint: amazon/chronos-t5-small
-dataset: synthetic_supply
+dataset: m5_items
 window_id: 1
 context_length: 512
 horizon: 64
