@@ -1,99 +1,185 @@
-# Agent-harness evaluation tasks. Ground truth comes from the frozen holdout:
-# the oracle is the best single model's per-window WQL in the benchmark run.
+# Agent-harness evaluation tasks on real M5 products. Ground truth comes from the frozen
+# holdout: the oracle is the best single model's per-window WQL in the benchmark run.
+# phrasing "id" names the series id; "described" gives the product and store in words, which
+# the rule-based planner was never written to understand.
 tasks:
   - id: t01
-    question: "What will demand for S001 look like over the next 4 weeks, with an 80% interval, using split 6?"
-    dataset: synthetic_supply
-    series_id: S001
+    question: "What will demand for HOUSEHOLD_1_110_CA_3 look like over the next 4 weeks, with an 80% interval, using split 6?"
+    dataset: m5_items
+    series_id: HOUSEHOLD_1_110_CA_3
     horizon: 28
     quantiles: [0.1, 0.5, 0.9]
     window_id: 6
+    phrasing: id
     inject_failure: false
   - id: t02
-    question: "Forecast S002 for the next 2 weeks with an 80% interval using split 6."
-    dataset: synthetic_supply
-    series_id: S002
+    question: "Forecast FOODS_1_018_CA_3 for the next 2 weeks with an 80% interval using split 6."
+    dataset: m5_items
+    series_id: FOODS_1_018_CA_3
     horizon: 14
     quantiles: [0.1, 0.5, 0.9]
     window_id: 6
+    phrasing: id
     inject_failure: false
   - id: t03
-    question: "Forecast S003 for the next 10 days with a 90% interval using split 6."
-    dataset: synthetic_supply
-    series_id: S003
+    question: "Forecast HOBBIES_1_147_CA_3 for the next 10 days with a 90% interval using split 6."
+    dataset: m5_items
+    series_id: HOBBIES_1_147_CA_3
     horizon: 10
     quantiles: [0.05, 0.5, 0.95]
     window_id: 6
+    phrasing: id
     inject_failure: true
   - id: t04
-    question: "What is the 4 week outlook for S004 with an 80% interval at split 5?"
-    dataset: synthetic_supply
-    series_id: S004
+    question: "What is the 4 week outlook for FOODS_3_377_CA_3 with an 80% interval at split 5?"
+    dataset: m5_items
+    series_id: FOODS_3_377_CA_3
     horizon: 28
     quantiles: [0.1, 0.5, 0.9]
     window_id: 5
+    phrasing: id
     inject_failure: false
   - id: t05
-    question: "Forecast S005 for the next 3 weeks with an 80% interval using split 5."
-    dataset: synthetic_supply
-    series_id: S005
+    question: "Forecast HOUSEHOLD_1_535_CA_1 for the next 3 weeks with an 80% interval using split 5."
+    dataset: m5_items
+    series_id: HOUSEHOLD_1_535_CA_1
     horizon: 21
     quantiles: [0.1, 0.5, 0.9]
     window_id: 5
+    phrasing: id
     inject_failure: false
   - id: t06
-    question: "Forecast S006 for the next 7 days with a 50% interval using split 6."
-    dataset: synthetic_supply
-    series_id: S006
+    question: "Forecast FOODS_3_080_WI_2 for the next 7 days with a 50% interval using split 6."
+    dataset: m5_items
+    series_id: FOODS_3_080_WI_2
     horizon: 7
     quantiles: [0.25, 0.5, 0.75]
     window_id: 6
+    phrasing: id
     inject_failure: false
   - id: t07
-    question: "Give the 4 week forecast for S007 with a 90% interval at split 4."
-    dataset: synthetic_supply
-    series_id: S007
+    question: "Give the 4 week forecast for FOODS_2_347_CA_2 with a 90% interval at split 4."
+    dataset: m5_items
+    series_id: FOODS_2_347_CA_2
     horizon: 28
     quantiles: [0.05, 0.5, 0.95]
     window_id: 4
+    phrasing: id
     inject_failure: true
   - id: t08
-    question: "Forecast S008 for the next 2 weeks with an 80% interval using split 4."
-    dataset: synthetic_supply
-    series_id: S008
+    question: "Forecast HOBBIES_1_370_CA_3 for the next 2 weeks with an 80% interval using split 4."
+    dataset: m5_items
+    series_id: HOBBIES_1_370_CA_3
     horizon: 14
     quantiles: [0.1, 0.5, 0.9]
     window_id: 4
+    phrasing: id
     inject_failure: false
   - id: t09
-    question: "What will demand for S009 look like over the next 4 weeks with an 80% interval at split 3?"
-    dataset: synthetic_supply
-    series_id: S009
+    question: "What will demand for FOODS_1_137_CA_3 look like over the next 4 weeks with an 80% interval at split 3?"
+    dataset: m5_items
+    series_id: FOODS_1_137_CA_3
     horizon: 28
     quantiles: [0.1, 0.5, 0.9]
     window_id: 3
+    phrasing: id
     inject_failure: false
   - id: t10
-    question: "Forecast S010 for the next 3 weeks with a 90% interval using split 3."
-    dataset: synthetic_supply
-    series_id: S010
+    question: "Forecast HOUSEHOLD_1_257_CA_3 for the next 3 weeks with a 90% interval using split 3."
+    dataset: m5_items
+    series_id: HOUSEHOLD_1_257_CA_3
     horizon: 21
     quantiles: [0.05, 0.5, 0.95]
     window_id: 3
+    phrasing: id
     inject_failure: false
   - id: t11
-    question: "Forecast S011 for the next 4 weeks with an 80% interval using split 6."
-    dataset: synthetic_supply
-    series_id: S011
+    question: "Forecast FOODS_3_201_TX_2 for the next 4 weeks with an 80% interval using split 6."
+    dataset: m5_items
+    series_id: FOODS_3_201_TX_2
     horizon: 28
     quantiles: [0.1, 0.5, 0.9]
     window_id: 6
+    phrasing: id
     inject_failure: true
   - id: t12
-    question: "Forecast S012 for the next 2 weeks with an 80% interval using split 5."
-    dataset: synthetic_supply
-    series_id: S012
+    question: "Forecast HOBBIES_1_029_TX_3 for the next 2 weeks with an 80% interval using split 5."
+    dataset: m5_items
+    series_id: HOBBIES_1_029_TX_3
     horizon: 14
     quantiles: [0.1, 0.5, 0.9]
     window_id: 5
+    phrasing: id
+    inject_failure: false
+  - id: t13
+    question: "At the third Walmart store in California, how much of item 13 in the first household department... sorry, item 110, will sell over the next four weeks? An 80% range on split 6 is fine."
+    dataset: m5_items
+    series_id: HOUSEHOLD_1_110_CA_3
+    horizon: 28
+    quantiles: [0.1, 0.5, 0.9]
+    window_id: 6
+    phrasing: described
+    inject_failure: false
+  - id: t14
+    question: "I run Walmart store WI_1. Give me a two-week outlook for food department 3, item 462, on split 4, with a band that should hold nine times out of ten."
+    dataset: m5_items
+    series_id: FOODS_3_462_WI_1
+    horizon: 14
+    quantiles: [0.05, 0.5, 0.95]
+    window_id: 4
+    phrasing: described
+    inject_failure: false
+  - id: t15
+    question: "Walmart: hobby item 341 in the third Wisconsin store. What should I stock for the coming week? Use split 3 and an interval that covers half of outcomes."
+    dataset: m5_items
+    series_id: HOBBIES_1_341_WI_3
+    horizon: 7
+    quantiles: [0.25, 0.5, 0.75]
+    window_id: 3
+    phrasing: described
+    inject_failure: false
+  - id: t16
+    question: "For Walmart's CA_2 store, project sales of food item 347 from department 2 for the next 21 days on split 5, with a 10th to 90th percentile range."
+    dataset: m5_items
+    series_id: FOODS_2_347_CA_2
+    horizon: 21
+    quantiles: [0.1, 0.5, 0.9]
+    window_id: 5
+    phrasing: described
+    inject_failure: true
+  - id: t17
+    question: "How will household product 343 do at Walmart California store 2, not store 1, over the next fortnight? Split 6, 80% interval."
+    dataset: m5_items
+    series_id: HOUSEHOLD_1_343_CA_2
+    horizon: 14
+    quantiles: [0.1, 0.5, 0.9]
+    window_id: 6
+    phrasing: described
+    inject_failure: false
+  - id: t18
+    question: "Texas store 3, Walmart, second household department, item 348: I need the next four weeks with a 5th to 95th percentile band, evaluated on split 4."
+    dataset: m5_items
+    series_id: HOUSEHOLD_2_348_TX_3
+    horizon: 28
+    quantiles: [0.05, 0.5, 0.95]
+    window_id: 4
+    phrasing: described
+    inject_failure: false
+  - id: t19
+    question: "Which daily sales should Walmart expect for hobbies item 370 in its third California store during the next ten days? Take the fifth split and an 80% interval."
+    dataset: m5_items
+    series_id: HOBBIES_1_370_CA_3
+    horizon: 10
+    quantiles: [0.1, 0.5, 0.9]
+    window_id: 5
+    phrasing: described
+    inject_failure: true
+  - id: t20
+    question: "Walmart Texas store 2 asks about the department 3 food item numbered 532. Three weeks ahead, split 3, 90% interval please."
+    dataset: m5_items
+    series_id: FOODS_3_532_TX_2
+    horizon: 21
+    quantiles: [0.05, 0.5, 0.95]
+    window_id: 3
+    phrasing: described
     inject_failure: false

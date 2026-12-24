@@ -87,3 +87,10 @@ def test_bootstrap_ci_covers_mean_and_paired_delta():
     assert delta["delta"] == pytest.approx(1.0, abs=0.01)
     assert delta["ci_low"] > 0
     assert delta["crosses_zero"] is False
+
+
+def test_coverage_forgives_rounding_error_but_not_real_misses():
+    """A lower bound of 1e-7 covers a day without sales; one of 0.01 does not."""
+    upper = [5.0, 5.0]
+    assert interval_coverage([0.0, 3.0], [1e-7, 0.0], upper) == 1.0
+    assert interval_coverage([0.0, 3.0], [0.01, 0.0], upper) == 0.5

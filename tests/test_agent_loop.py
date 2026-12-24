@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+from types import SimpleNamespace
 
+import pytest
+
+from forecastmcp.agent import planner
 from forecastmcp.agent.loop import ContextWindow, ForecastAgent
 from forecastmcp.agent.planner import (
     detect_horizon,
@@ -46,9 +50,129 @@ def test_planner_horizon_and_quantile_parsing():
     assert detect_quantiles("95% interval") == [0.025, 0.5, 0.975]
 
 
-def test_make_plan_falls_back_without_api_key(monkeypatch):
-    """With no key, make_plan returns the deterministic rule-based plan."""
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+@pytest.fixture(params=["anthropic", "deepseek"])
+def provider(request, monkeypatch):
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", request.param)
+    return request.param
+
+
+def _fake_llm(monkeypatch, fields, stop_reason=None):
+    """Stand in for the API: no test may make a paid call. Returns the requests sent."""
+    sent = []
+
+    def reply(default_stop, **output):
+        return SimpleNamespace(
+            model="fake-model", stop_reason=stop_reason or default_stop,
+            usage=SimpleNamespace(input_tokens=1000, output_tokens=100), **output,
+        )
+
+    def parse(**kwargs):  # Anthropic: structured output
+        sent.append(kwargs)
+        return reply("end_turn", parsed_output=planner.LLMPlan(**fields))
+
+    def create(**kwargs):  # DeepSeek: a forced tool call
+        sent.append(kwargs)
+        return reply("tool_use", content=[SimpleNamespace(type="tool_use", input=fields)])
+
+    messages = SimpleNamespace(parse=parse, create=create)
+    monkeypatch.setattr(planner, "_client", lambda cfg, timeout: SimpleNamespace(messages=messages))
+    return sent
+
+
+def _make(question="Forecast S002 for the next 2 weeks"):
+    return make_plan(question, "synthetic_supply", ["S001", "S002"], ["seasonal_naive", "autotheta"])
+
+
+GOOD_PLAN = {
+    "series_id": "S002", "horizon": 14, "quantile_levels": [0.1, 0.5, 0.9],
+    "models": ["seasonal_naive", "autotheta"],
+}
+
+
+def test_llm_plan_records_model_tokens_and_cost(monkeypatch, provider):
+    pytest.importorskip("anthropic")
+    _fake_llm(monkeypatch, GOOD_PLAN)
+    plan = _make()
+    assert (plan.source, plan.llm.model, plan.fallback_reason) == ("llm", "fake-model", "")
+    assert plan.dataset == "synthetic_supply"
+    cfg = planner.llm_config()
+    assert plan.llm.cost_usd == pytest.approx(
+        cfg["input_per_1k_usd"] + 0.1 * cfg["output_per_1k_usd"]
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "stop_reason", "reason"),
+    [
+        ({"series_id": "S999"}, None, "unknown series"),
+        ({"models": ["seasonal_naive", "made-up"]}, None, "unknown models"),
+        ({}, "refusal", "refusal"),
+    ],
+)
+def test_unusable_llm_plan_falls_back_with_reason_and_cost(
+    monkeypatch, provider, changes, stop_reason, reason
+):
+    pytest.importorskip("anthropic")
+    _fake_llm(monkeypatch, GOOD_PLAN | changes, stop_reason)
+    plan = _make()
+    assert plan.source == "rules"
+    assert reason in plan.fallback_reason
+    assert plan.llm.cost_usd > 0
+
+
+def test_llm_plan_keeps_the_dataset_the_series_came_from(monkeypatch, provider):
+    pytest.importorskip("anthropic")
+    _fake_llm(monkeypatch, GOOD_PLAN)
+    plan = make_plan("q", "m5_items", ["S002"], ["seasonal_naive", "autotheta"])
+    assert (plan.source, plan.dataset) == ("llm", "m5_items")
+
+
+def test_deepseek_plan_is_forced_and_checked_against_the_schema(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", "deepseek")
+    sent = _fake_llm(monkeypatch, GOOD_PLAN | {"horizon": 0, "extra": 1})
+    plan = _make()
+    assert sent[0]["tool_choice"] == {"type": "tool", "name": "submit_plan"}
+    assert sent[0]["thinking"] == {"type": "disabled"}
+    assert (plan.source, plan.fallback_reason) == ("rules", "invalid plan: ValidationError")
+    assert plan.llm.cost_usd > 0
+
+
+def test_deepseek_plan_may_come_wrapped(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", "deepseek")
+    _fake_llm(monkeypatch, {"plan": GOOD_PLAN})
+    plan = _make()
+    assert (plan.source, plan.series_id) == ("llm", "S002")
+
+
+def test_deepseek_only_gets_its_own_key(monkeypatch):
+    pytest.importorskip("anthropic")
+    monkeypatch.delenv("FORECASTMCP_OFFLINE", raising=False)
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", "deepseek")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-secret")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "anthropic-token")
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    cfg = planner.llm_config()
+    with pytest.raises(planner.PlannerError, match="DEEPSEEK_API_KEY"):
+        planner._client(cfg, 5.0)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-secret")
+    client = planner._client(cfg, 5.0)
+    assert client.base_url.host == "api.deepseek.com"
+    headers = str(dict(client.default_headers) | dict(client.auth_headers))
+    assert "deepseek-secret" in headers
+    assert "anthropic-secret" not in headers and "anthropic-token" not in headers
+
+
+def test_unknown_provider_is_an_error(monkeypatch):
+    monkeypatch.setenv("FORECASTMCP_LLM_PROVIDER", "nope")
+    with pytest.raises(ValueError, match="unknown LLM provider"):
+        planner.llm_config()
+
+
+def test_make_plan_falls_back_offline(monkeypatch):
+    """Offline, make_plan never reaches the API and says why the rules ran."""
+    monkeypatch.setenv("FORECASTMCP_OFFLINE", "1")
     plan = make_plan(
         "Forecast S002 for the next 2 weeks with an 80% interval",
         "synthetic_supply",
@@ -56,6 +180,7 @@ def test_make_plan_falls_back_without_api_key(monkeypatch):
         ["seasonal_naive", "autotheta"],
     )
     assert plan.source == "rules"
+    assert plan.fallback_reason == "offline mode"
     assert plan.series_id == "S002"
     assert len(plan.models) >= 2
     assert all(m in {"seasonal_naive", "autotheta"} for m in plan.models)

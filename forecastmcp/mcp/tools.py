@@ -285,7 +285,7 @@ class ForecastTools:
                 raise ToolFailure(f"model {model!r} failed: {exc}") from exc
         scores = None
         if method in {"inverse_error", "best_on_backtest"}:
-            scores = self._backtest_scores(dataset, series_id, models)
+            scores = self._backtest_scores(dataset, series_id, models, wr.window.window_id)
         combined = combine(results, method=method, weights=weights, backtest_scores=scores)
         latency = (time.perf_counter() - started) * 1000.0
         clevels = np.asarray(combined.quantile_levels)
@@ -320,16 +320,18 @@ class ForecastTools:
         }
 
     def _backtest_scores(
-        self, dataset: str, series_id: str, models: list[str]
+        self, dataset: str, series_id: str, models: list[str], before_window: int
     ) -> dict[str, float] | None:
+        """Benchmark WQL per model on earlier windows only, so the answer cannot leak in."""
         try:
             frame = get_store().query(
                 "SELECT model, AVG(value) AS wql FROM metrics "
                 "WHERE dataset = ? AND series_id = ? AND metric = 'WQL' "
+                "AND window_id < ? "
                 "AND run_id = (SELECT run_id FROM runs WHERE kind = 'benchmark' "
                 "ORDER BY created_at DESC LIMIT 1) "
                 "GROUP BY model",
-                [dataset, series_id],
+                [dataset, series_id, int(before_window)],
             )
         except Exception:
             return None
@@ -354,7 +356,7 @@ class ForecastTools:
         if not ok:
             raise ToolFailure(f"model {model!r} unavailable: {reason}")
         per_window = []
-        collected: dict[str, list[float]] = {
+        collected: dict[str, list[float | None]] = {
             "WQL": [],
             "CRPS": [],
             "MASE": [],
@@ -380,7 +382,8 @@ class ForecastTools:
             lo90, hi90 = res.lower_upper(0.9)
             row = {
                 "window_id": window.window_id,
-                "WQL": weighted_quantile_loss(y, q, levels),
+                # Undefined when nothing was sold in the window.
+                "WQL": weighted_quantile_loss(y, q, levels) if np.any(y) else None,
                 "CRPS": crps_from_quantiles(y, q, levels),
                 "MASE": mase(y, res.point, wr.request.context, m),
                 "coverage_80": interval_coverage(y, lo80, hi80),
@@ -392,7 +395,12 @@ class ForecastTools:
             for key in collected:
                 collected[key].append(row[key])
         metrics = {
-            key: {"value": float(np.mean(vals)), "ci_low": None, "ci_high": None}
+            key: {
+                "value": float(np.mean(known)) if (known := [v for v in vals if v is not None])
+                else None,
+                "ci_low": None,
+                "ci_high": None,
+            }
             for key, vals in collected.items()
         }
         return {

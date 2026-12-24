@@ -23,7 +23,7 @@ test:
 		--cov-report=term-missing --cov-fail-under=80
 
 bench:
-	$(FC) bench --series 50 --windows 6 --resamples 1000
+	$(FC) bench --windows 6 --resamples 1000
 	$(FC) eval plots
 	$(FC) eval summary
 

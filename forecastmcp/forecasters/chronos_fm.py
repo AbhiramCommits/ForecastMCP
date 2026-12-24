@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 
 _PIPELINES: dict[tuple[str, str], Any] = {}
 _LOCK = threading.Lock()
+#: Sampled paths generated at once (series x samples). Memory grows with this number, and
+#: a whole dataset in one call needs over 12 GB.
+MAX_PATHS = 200
 
 
 @lru_cache(maxsize=1)
@@ -55,6 +58,9 @@ class ChronosForecaster(BaseForecaster):
     def __init__(self, name: str, config: dict[str, Any] | None = None):
         super().__init__(name, config)
         self.num_samples = int(self.config.get("num_samples", 64))
+        # Chronos T5 checkpoints default to top_k=50 out of 4096 value bins, which cuts
+        # the tails off every sampled path. ``top_k`` in configs/models.yaml overrides it.
+        self.top_k = self.config.get("top_k")
         self._load_error: str | None = None
         self._pipeline = None
         self._n_params: int | None = None
@@ -120,19 +126,27 @@ class ChronosForecaster(BaseForecaster):
             torch.tensor(np.asarray(r.context, dtype=np.float32)[-self.context_length :])
             for r in reqs
         ]
+        sampling: dict[str, Any] = {}
+        if "bolt" not in self.checkpoint:  # Bolt predicts quantiles directly
+            sampling = {"num_samples": self.num_samples, "temperature": 1.0}
+            if self.top_k is not None:
+                sampling["top_k"] = int(self.top_k)
+        size = max(1, MAX_PATHS // sampling.get("num_samples", 1))
+        parts = []
         try:
-            q_tensor, mean_tensor = pipeline.predict_quantiles(
-                contexts,
-                prediction_length=reqs[0].horizon,
-                quantile_levels=list(reqs[0].quantile_levels),
-                num_samples=self.num_samples,
-                temperature=1.0,
-            )
+            for start in range(0, len(contexts), size):
+                q_part, mean_part = pipeline.predict_quantiles(
+                    contexts[start : start + size],
+                    prediction_length=reqs[0].horizon,
+                    quantile_levels=list(reqs[0].quantile_levels),
+                    **sampling,
+                )
+                parts.append((q_part.detach().cpu().numpy(), mean_part.detach().cpu().numpy()))
         except Exception as exc:  # OOM at inference is reported, not hidden
             raise ModelUnavailable(f"{type(exc).__name__}: {exc}") from exc
         elapsed = time.perf_counter() - started
-        quantiles = q_tensor.detach().cpu().numpy()
-        means = mean_tensor.detach().cpu().numpy()
+        quantiles = np.concatenate([q for q, _ in parts])
+        means = np.concatenate([m for _, m in parts])
         revision = resolve_revision(self.checkpoint, self.revision)
         results = []
         for i, req in enumerate(reqs):
@@ -158,6 +172,7 @@ class ChronosForecaster(BaseForecaster):
                     "family": "chronos",
                     "checkpoint": self.checkpoint,
                     "num_samples": self.num_samples,
+                    "top_k": self.top_k,
                     "amortized_over_batch": len(reqs),
                     "batch_seconds": round(elapsed, 4),
                     "sampling": "multinomial",

@@ -1,0 +1,758 @@
+{
+  "synthetic_supply": {
+    "n_series": 50,
+    "n_windows": 6,
+    "sampling": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "coverage": 0.3937,
+          "ci": [
+            0.3702,
+            0.417
+          ],
+          "mean_width": 88.137,
+          "winkler": 240.817
+        },
+        "80%": {
+          "coverage": 0.6126,
+          "ci": [
+            0.5877,
+            0.6398
+          ],
+          "mean_width": 138.163,
+          "winkler": 359.087
+        },
+        "90%": {
+          "coverage": 0.6829,
+          "ci": [
+            0.6571,
+            0.7105
+          ],
+          "mean_width": 157.432,
+          "winkler": 503.909
+        },
+        "seconds_per_series": 0.153
+      },
+      "top_k 50, 100 samples": {
+        "50%": {
+          "coverage": 0.4183,
+          "ci": [
+            0.3955,
+            0.4418
+          ],
+          "mean_width": 95.971,
+          "winkler": 234.497
+        },
+        "80%": {
+          "coverage": 0.6531,
+          "ci": [
+            0.6271,
+            0.6797
+          ],
+          "mean_width": 148.169,
+          "winkler": 339.851
+        },
+        "90%": {
+          "coverage": 0.734,
+          "ci": [
+            0.7085,
+            0.7612
+          ],
+          "mean_width": 169.548,
+          "winkler": 446.228
+        },
+        "seconds_per_series": 0.663
+      },
+      "all bins, 20 samples": {
+        "50%": {
+          "coverage": 0.4706,
+          "ci": [
+            0.4504,
+            0.4892
+          ],
+          "mean_width": 108.408,
+          "winkler": 236.033
+        },
+        "80%": {
+          "coverage": 0.753,
+          "ci": [
+            0.738,
+            0.7674
+          ],
+          "mean_width": 184.87,
+          "winkler": 317.633
+        },
+        "90%": {
+          "coverage": 0.8408,
+          "ci": [
+            0.829,
+            0.8523
+          ],
+          "mean_width": 225.918,
+          "winkler": 398.912
+        },
+        "seconds_per_series": 0.155
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "coverage": 0.5071,
+          "ci": [
+            0.4893,
+            0.5249
+          ],
+          "mean_width": 117.442,
+          "winkler": 227.59
+        },
+        "80%": {
+          "coverage": 0.8115,
+          "ci": [
+            0.7985,
+            0.8235
+          ],
+          "mean_width": 196.935,
+          "winkler": 298.172
+        },
+        "90%": {
+          "coverage": 0.9006,
+          "ci": [
+            0.8907,
+            0.9102
+          ],
+          "mean_width": 243.182,
+          "winkler": 354.638
+        },
+        "seconds_per_series": 0.738
+      }
+    },
+    "conformal": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "raw": {
+            "coverage": 0.395,
+            "ci": [
+              0.3696,
+              0.4193
+            ],
+            "mean_width": 87.53,
+            "winkler": 240.283
+          },
+          "conformal": {
+            "coverage": 0.5021,
+            "ci": [
+              0.4784,
+              0.5261
+            ],
+            "mean_width": 111.429,
+            "winkler": 238.912
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.6129,
+            "ci": [
+              0.5864,
+              0.6409
+            ],
+            "mean_width": 138.124,
+            "winkler": 357.522
+          },
+          "conformal": {
+            "coverage": 0.8117,
+            "ci": [
+              0.7937,
+              0.8284
+            ],
+            "mean_width": 208.157,
+            "winkler": 332.879
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.684,
+            "ci": [
+              0.658,
+              0.7114
+            ],
+            "mean_width": 157.901,
+            "winkler": 498.179
+          },
+          "conformal": {
+            "coverage": 0.908,
+            "ci": [
+              0.8961,
+              0.9193
+            ],
+            "mean_width": 271.773,
+            "winkler": 412.122
+          }
+        }
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "raw": {
+            "coverage": 0.5077,
+            "ci": [
+              0.4903,
+              0.5253
+            ],
+            "mean_width": 116.748,
+            "winkler": 227.392
+          },
+          "conformal": {
+            "coverage": 0.5091,
+            "ci": [
+              0.4916,
+              0.5269
+            ],
+            "mean_width": 117.059,
+            "winkler": 227.41
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.8131,
+            "ci": [
+              0.7987,
+              0.8269
+            ],
+            "mean_width": 197.091,
+            "winkler": 295.936
+          },
+          "conformal": {
+            "coverage": 0.8131,
+            "ci": [
+              0.7987,
+              0.8269
+            ],
+            "mean_width": 197.091,
+            "winkler": 295.936
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.9021,
+            "ci": [
+              0.8913,
+              0.9127
+            ],
+            "mean_width": 243.374,
+            "winkler": 349.481
+          },
+          "conformal": {
+            "coverage": 0.905,
+            "ci": [
+              0.894,
+              0.9159
+            ],
+            "mean_width": 244.921,
+            "winkler": 349.522
+          }
+        }
+      }
+    }
+  },
+  "m4_daily": {
+    "n_series": 23,
+    "n_windows": 6,
+    "sampling": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "coverage": 0.3468,
+          "ci": [
+            0.2878,
+            0.4081
+          ],
+          "mean_width": 157.186,
+          "winkler": 548.915
+        },
+        "80%": {
+          "coverage": 0.602,
+          "ci": [
+            0.5367,
+            0.6628
+          ],
+          "mean_width": 316.103,
+          "winkler": 935.765
+        },
+        "90%": {
+          "coverage": 0.6869,
+          "ci": [
+            0.6162,
+            0.7487
+          ],
+          "mean_width": 460.864,
+          "winkler": 1394.472
+        },
+        "seconds_per_series": 0.143
+      },
+      "top_k 50, 100 samples": {
+        "50%": {
+          "coverage": 0.3869,
+          "ci": [
+            0.3302,
+            0.4415
+          ],
+          "mean_width": 173.534,
+          "winkler": 542.505
+        },
+        "80%": {
+          "coverage": 0.6506,
+          "ci": [
+            0.5758,
+            0.7197
+          ],
+          "mean_width": 346.282,
+          "winkler": 883.605
+        },
+        "90%": {
+          "coverage": 0.7694,
+          "ci": [
+            0.6998,
+            0.829
+          ],
+          "mean_width": 458.256,
+          "winkler": 1231.503
+        },
+        "seconds_per_series": 0.681
+      },
+      "all bins, 20 samples": {
+        "50%": {
+          "coverage": 0.3502,
+          "ci": [
+            0.2904,
+            0.4107
+          ],
+          "mean_width": 167.599,
+          "winkler": 543.967
+        },
+        "80%": {
+          "coverage": 0.609,
+          "ci": [
+            0.5442,
+            0.6711
+          ],
+          "mean_width": 339.256,
+          "winkler": 907.77
+        },
+        "90%": {
+          "coverage": 0.6918,
+          "ci": [
+            0.6193,
+            0.7531
+          ],
+          "mean_width": 488.545,
+          "winkler": 1353.561
+        },
+        "seconds_per_series": 0.165
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "coverage": 0.3918,
+          "ci": [
+            0.3369,
+            0.447
+          ],
+          "mean_width": 182.425,
+          "winkler": 538.831
+        },
+        "80%": {
+          "coverage": 0.6612,
+          "ci": [
+            0.5895,
+            0.7262
+          ],
+          "mean_width": 367.699,
+          "winkler": 856.812
+        },
+        "90%": {
+          "coverage": 0.7782,
+          "ci": [
+            0.7116,
+            0.8378
+          ],
+          "mean_width": 491.45,
+          "winkler": 1164.337
+        },
+        "seconds_per_series": 0.788
+      }
+    },
+    "conformal": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "raw": {
+            "coverage": 0.3531,
+            "ci": [
+              0.2922,
+              0.419
+            ],
+            "mean_width": 159.125,
+            "winkler": 542.214
+          },
+          "conformal": {
+            "coverage": 0.4944,
+            "ci": [
+              0.4332,
+              0.56
+            ],
+            "mean_width": 212.873,
+            "winkler": 541.509
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.6059,
+            "ci": [
+              0.5258,
+              0.6786
+            ],
+            "mean_width": 321.512,
+            "winkler": 933.931
+          },
+          "conformal": {
+            "coverage": 0.8087,
+            "ci": [
+              0.7404,
+              0.8696
+            ],
+            "mean_width": 529.624,
+            "winkler": 927.475
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.6947,
+            "ci": [
+              0.6152,
+              0.7661
+            ],
+            "mean_width": 460.449,
+            "winkler": 1397.835
+          },
+          "conformal": {
+            "coverage": 0.8888,
+            "ci": [
+              0.8369,
+              0.9326
+            ],
+            "mean_width": 830.597,
+            "winkler": 1304.684
+          }
+        }
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "raw": {
+            "coverage": 0.4,
+            "ci": [
+              0.3382,
+              0.4578
+            ],
+            "mean_width": 183.61,
+            "winkler": 525.889
+          },
+          "conformal": {
+            "coverage": 0.5134,
+            "ci": [
+              0.4562,
+              0.5721
+            ],
+            "mean_width": 228.049,
+            "winkler": 529.794
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.6708,
+            "ci": [
+              0.5789,
+              0.7512
+            ],
+            "mean_width": 369.589,
+            "winkler": 846.831
+          },
+          "conformal": {
+            "coverage": 0.8199,
+            "ci": [
+              0.7565,
+              0.8742
+            ],
+            "mean_width": 518.045,
+            "winkler": 865.282
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.7876,
+            "ci": [
+              0.7065,
+              0.8553
+            ],
+            "mean_width": 494.662,
+            "winkler": 1154.08
+          },
+          "conformal": {
+            "coverage": 0.8984,
+            "ci": [
+              0.8522,
+              0.9373
+            ],
+            "mean_width": 739.608,
+            "winkler": 1158.989
+          }
+        }
+      }
+    }
+  },
+  "m5_items": {
+    "n_series": 50,
+    "n_windows": 6,
+    "sampling": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "coverage": 0.508,
+          "ci": [
+            0.4681,
+            0.5442
+          ],
+          "mean_width": 2.55,
+          "winkler": 6.542
+        },
+        "80%": {
+          "coverage": 0.761,
+          "ci": [
+            0.727,
+            0.7896
+          ],
+          "mean_width": 4.638,
+          "winkler": 9.863
+        },
+        "90%": {
+          "coverage": 0.8443,
+          "ci": [
+            0.8177,
+            0.8681
+          ],
+          "mean_width": 5.646,
+          "winkler": 13.26
+        },
+        "seconds_per_series": 0.11
+      },
+      "top_k 50, 100 samples": {
+        "50%": {
+          "coverage": 0.5232,
+          "ci": [
+            0.4782,
+            0.5638
+          ],
+          "mean_width": 2.717,
+          "winkler": 6.364
+        },
+        "80%": {
+          "coverage": 0.795,
+          "ci": [
+            0.7592,
+            0.8252
+          ],
+          "mean_width": 4.99,
+          "winkler": 9.156
+        },
+        "90%": {
+          "coverage": 0.8715,
+          "ci": [
+            0.8383,
+            0.8993
+          ],
+          "mean_width": 6.241,
+          "winkler": 11.848
+        },
+        "seconds_per_series": 0.617
+      },
+      "all bins, 20 samples": {
+        "50%": {
+          "coverage": 0.5158,
+          "ci": [
+            0.4757,
+            0.5536
+          ],
+          "mean_width": 2.74,
+          "winkler": 6.565
+        },
+        "80%": {
+          "coverage": 0.7737,
+          "ci": [
+            0.7396,
+            0.8027
+          ],
+          "mean_width": 5.055,
+          "winkler": 9.781
+        },
+        "90%": {
+          "coverage": 0.8604,
+          "ci": [
+            0.8343,
+            0.8818
+          ],
+          "mean_width": 6.367,
+          "winkler": 13.002
+        },
+        "seconds_per_series": 0.134
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "coverage": 0.529,
+          "ci": [
+            0.4849,
+            0.5711
+          ],
+          "mean_width": 2.918,
+          "winkler": 6.336
+        },
+        "80%": {
+          "coverage": 0.8114,
+          "ci": [
+            0.7763,
+            0.842
+          ],
+          "mean_width": 5.502,
+          "winkler": 9.074
+        },
+        "90%": {
+          "coverage": 0.887,
+          "ci": [
+            0.8543,
+            0.9144
+          ],
+          "mean_width": 6.98,
+          "winkler": 11.51
+        },
+        "seconds_per_series": 0.635
+      }
+    },
+    "conformal": {
+      "top_k 50, 20 samples (before)": {
+        "50%": {
+          "raw": {
+            "coverage": 0.5137,
+            "ci": [
+              0.4726,
+              0.5531
+            ],
+            "mean_width": 2.58,
+            "winkler": 6.448
+          },
+          "conformal": {
+            "coverage": 0.5417,
+            "ci": [
+              0.5039,
+              0.5767
+            ],
+            "mean_width": 2.58,
+            "winkler": 6.448
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.7641,
+            "ci": [
+              0.7304,
+              0.7939
+            ],
+            "mean_width": 4.589,
+            "winkler": 9.666
+          },
+          "conformal": {
+            "coverage": 0.8136,
+            "ci": [
+              0.7937,
+              0.8337
+            ],
+            "mean_width": 5.152,
+            "winkler": 9.71
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.8447,
+            "ci": [
+              0.8184,
+              0.8694
+            ],
+            "mean_width": 5.603,
+            "winkler": 12.95
+          },
+          "conformal": {
+            "coverage": 0.9044,
+            "ci": [
+              0.8907,
+              0.9173
+            ],
+            "mean_width": 7.896,
+            "winkler": 12.446
+          }
+        }
+      },
+      "all bins, 100 samples": {
+        "50%": {
+          "raw": {
+            "coverage": 0.537,
+            "ci": [
+              0.4906,
+              0.581
+            ],
+            "mean_width": 2.937,
+            "winkler": 6.3
+          },
+          "conformal": {
+            "coverage": 0.561,
+            "ci": [
+              0.518,
+              0.6009
+            ],
+            "mean_width": 2.937,
+            "winkler": 6.3
+          }
+        },
+        "80%": {
+          "raw": {
+            "coverage": 0.8103,
+            "ci": [
+              0.7726,
+              0.8409
+            ],
+            "mean_width": 5.492,
+            "winkler": 9.023
+          },
+          "conformal": {
+            "coverage": 0.8343,
+            "ci": [
+              0.8117,
+              0.8536
+            ],
+            "mean_width": 5.492,
+            "winkler": 9.023
+          }
+        },
+        "90%": {
+          "raw": {
+            "coverage": 0.8871,
+            "ci": [
+              0.857,
+              0.9127
+            ],
+            "mean_width": 6.97,
+            "winkler": 11.48
+          },
+          "conformal": {
+            "coverage": 0.9111,
+            "ci": [
+              0.8961,
+              0.9247
+            ],
+            "mean_width": 6.97,
+            "winkler": 11.48
+          }
+        }
+      }
+    }
+  }
+}

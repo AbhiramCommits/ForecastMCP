@@ -36,8 +36,8 @@ def _delta(entry: dict[str, Any], digits: int = 4) -> str:
     )
 
 
-def _load(name: str, root: Path = RESULTS_DIR) -> dict[str, Any] | None:
-    path = root / name
+def _load(name: str) -> dict[str, Any] | None:
+    path = RESULTS_DIR / name
     if not path.exists():
         return None
     return json.loads(path.read_text())
@@ -46,6 +46,47 @@ def _load(name: str, root: Path = RESULTS_DIR) -> dict[str, Any] | None:
 def _finetune_compare() -> dict[str, Any] | None:
     path = FINETUNE_DIR / "v1" / "compare.json"
     return json.loads(path.read_text()) if path.exists() else None
+
+
+def planner_comparison(rules: dict[str, Any], llm: dict[str, Any]) -> list[str]:
+    """Table of the rule-based and the LLM planner on the same tasks."""
+
+    def text(value: Any, digits: int = 4) -> str:
+        return "n/a" if value is None else f"{value:.{digits}f}"
+
+    lines = [
+        "## Rule-based vs LLM planner",
+        "",
+        f"LLM: {', '.join(llm['planner_models']) or 'none'}. A plan is correct when the series, "
+        "horizon, interval and split all match the question.",
+        "",
+        "| metric | rules | LLM |",
+        "|---|---:|---:|",
+        f"| runs | {rules['n_runs']} | {llm['n_runs']} |",
+    ]
+    names = {"id": "series id given", "described": "product described in words"}
+    for key, name in names.items():
+        a = rules["plan_accuracy_by_phrasing"].get(key)
+        b = llm["plan_accuracy_by_phrasing"].get(key)
+        if a is not None or b is not None:
+            lines.append(f"| plan accuracy, {name} | {text(a)} | {text(b)} |")
+    for label, key in (
+        ("runs that finished", "success_rate"),
+        ("runs that answered the question asked", "answered_rate"),
+        ("runs scored for regret (correct plans only)", "n_oracle_scored_runs"),
+        ("fell back to the rules", "planner_fallback_rate"),
+        ("selection regret (WQL vs oracle)", "selection_regret"),
+        ("ensemble regret (WQL vs oracle)", "ensemble_regret"),
+        ("mean latency per task (s)", "mean_latency_seconds"),
+    ):
+        digits = 0 if key == "n_oracle_scored_runs" else 4
+        lines.append(f"| {label} | {text(rules[key], digits)} | {text(llm[key], digits)} |")
+    lines += [f"| LLM API cost, all runs (USD) | 0 | {llm['llm_cost_usd']:.4f} |", ""]
+    if llm["fallback_reasons"]:
+        lines += [f"Fallback reasons: {'; '.join(llm['fallback_reasons'])}.", ""]
+    if llm["stopped_early"]:
+        lines += [f"The LLM run stopped early: {llm['stopped_early']}.", ""]
+    return lines
 
 
 def build_summary_markdown(
@@ -161,7 +202,8 @@ def build_summary_markdown(
         lines.append("| metric | value |")
         lines.append("|---|---:|")
         rows = [
-            ("success rate", agent["success_rate"]),
+            ("runs that finished", agent["success_rate"]),
+            ("runs that answered the question asked", agent.get("answered_rate")),
             ("tool-call validity rate", agent["tool_call_validity_rate"]),
             ("selection regret (WQL vs oracle)", agent["selection_regret"]),
             ("ensemble regret (WQL vs oracle)", agent["ensemble_regret"]),
@@ -200,6 +242,10 @@ def build_summary_markdown(
                 f"{task['mean_latency_seconds']:.2f} | {task['mean_cost_usd']:.6f} |"
             )
         lines.append("")
+
+    llm_agent = _load("agent_eval_llm.json")
+    if agent and llm_agent and "plan_accuracy_by_phrasing" in agent:
+        lines += planner_comparison(agent, llm_agent)
 
     availability = manifest.get("model_availability", {})
     if availability:
@@ -302,11 +348,14 @@ def build_negative_results(
                     "by construction (the selection rule picks that same model)."
                 )
                 continue
-            verdict = "significantly better" if improved else "not significantly better"
+            if entry["crosses_zero"]:
+                verdict = "not significantly different"
+            else:
+                verdict = "significantly better" if improved else "significantly worse"
             lines.append(
                 f"- {dataset}: {pair.replace('_minus_', ' vs ')} WQL delta "
                 f"{entry['delta']:+.4f} [{entry['ci_low']:+.4f}, {entry['ci_high']:+.4f}], "
-                f"{verdict} than {best}."
+                f"{verdict} {'from' if entry['crosses_zero'] else 'than'} {best}."
             )
     if not any_ensemble_win:
         lines.append(
@@ -343,6 +392,16 @@ def build_negative_results(
     lines.append("")
 
     lines.append("## Agent routing cost")
+    llm_agent = _load("agent_eval_llm.json")
+    if agent and llm_agent and None not in (
+        agent.get("selection_regret"), llm_agent.get("selection_regret")
+    ):
+        lines.append(
+            f"- The LLM planner's selection regret is {llm_agent['selection_regret']:+.4f} WQL "
+            f"over {llm_agent['n_oracle_scored_runs']} runs, against "
+            f"{agent['selection_regret']:+.4f} over {agent['n_oracle_scored_runs']} for the "
+            "rules: it is not told how the models have performed."
+        )
     if agent:
         regret = agent.get("selection_regret")
         regret_text = "n/a" if regret is None else f"{regret:+.4f} WQL"

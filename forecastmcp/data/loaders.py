@@ -7,7 +7,10 @@ offline/CI runs; GluonTS datasets are downloaded once into ``data/raw``.
 
 from __future__ import annotations
 
+import shutil
+import urllib.request
 import warnings
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +19,7 @@ import pandas as pd
 from forecastmcp.config import (
     PROCESSED_DIR,
     RAW_DIR,
+    DatasetSpec,
     dataset_spec,
     ensure_dirs,
     is_offline,
@@ -110,6 +114,65 @@ def _from_gluonts(name: str, max_series: int | None) -> pd.DataFrame:
     return df
 
 
+M5_URL = "https://github.com/Nixtla/m5-forecasts/raw/main/datasets/m5.zip"
+M5_START = "2011-01-29"
+M5_SAMPLE_SEED = 42
+
+
+def _m5_archive() -> Path:
+    """Download the M5 competition files once into ``data/raw``."""
+    path = RAW_DIR / "m5" / "m5.zip"
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".part")
+    try:
+        with urllib.request.urlopen(M5_URL, timeout=120) as response, partial.open("wb") as fh:
+            shutil.copyfileobj(response, fh)
+    except OSError as exc:
+        raise DatasetUnavailable(f"M5 download failed: {type(exc).__name__}: {exc}") from exc
+    partial.rename(path)
+    return path
+
+
+def sample_m5(wide: pd.DataFrame, n_series: int, holdout_days: int, seed: int) -> pd.DataFrame:
+    """Draw products that sold at least one unit a day in the year before the holdout.
+
+    Only sales from before the first test day decide which products qualify, so the
+    choice cannot leak anything about the test windows.
+    """
+    days = [c for c in wide.columns if c.startswith("d_")]
+    year_before = wide[days[-holdout_days - 365 : -holdout_days]].to_numpy(dtype=float)
+    regular = wide[year_before.mean(axis=1) >= 1.0].sort_values("id")
+    return regular.sample(n=min(n_series, len(regular)), random_state=seed).sort_values("id")
+
+
+def _from_m5(spec: DatasetSpec, max_series: int | None) -> pd.DataFrame:
+    with zipfile.ZipFile(_m5_archive()) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("sales_train_evaluation.csv"))
+        with archive.open(name) as fh:
+            wide = pd.read_csv(fh)
+    wide["id"] = wide["item_id"] + "_" + wide["store_id"]
+    chosen = sample_m5(wide, max_series or 100, spec.horizon * spec.n_windows, M5_SAMPLE_SEED)
+    days = [c for c in wide.columns if c.startswith("d_")]
+    dates = pd.date_range(M5_START, periods=len(days), freq="D")
+    frames = []
+    for _, row in chosen.iterrows():
+        sales = row[days].to_numpy(dtype=float)
+        first = int(np.flatnonzero(sales > 0)[0])  # zeros before the first sale: not stocked yet
+        frames.append(
+            pd.DataFrame(
+                {
+                    "series_id": str(row["id"]),
+                    "timestamp": dates[first:],
+                    "target": sales[first:],
+                    "promo": 0.0,
+                }
+            )
+        )
+    return pd.concat(frames, ignore_index=True)
+
+
 def load_dataset(
     name: str,
     max_series: int | None = None,
@@ -120,7 +183,7 @@ def load_dataset(
     Parameters
     ----------
     name:
-        One of ``synthetic_supply``, ``m4_daily``, ``electricity``, ``traffic``.
+        One of ``synthetic_supply``, ``m4_daily``, ``m5_items``, ``electricity``, ``traffic``.
     max_series:
         Optional cap on the number of series (deterministic head subset).
     use_cache:
@@ -148,6 +211,8 @@ def load_dataset(
 
     if spec.kind == "synthetic":
         df = generate_synthetic_supply(n_series=max_series or 200)
+    elif spec.kind == "m5":
+        df = _from_m5(spec, max_series)
     else:
         df = _from_gluonts(name, max_series)
 

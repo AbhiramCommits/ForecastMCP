@@ -67,7 +67,7 @@ class TrainConfig:
         return cls(
             tag=tag or str(raw.get("tag", "v1")),
             base_checkpoint=str(raw.get("base_checkpoint", "amazon/chronos-t5-tiny")),
-            dataset=dataset or str(raw.get("dataset", "synthetic_supply")),
+            dataset=dataset or str(raw.get("dataset", "m5_items")),
             window_id=int(raw.get("window_id", 1)),
             context_length=int(raw.get("context_length", 512)),
             horizon=int(raw.get("horizon", 64)),
@@ -130,12 +130,17 @@ class QuantileEvalCallback(TrainerCallback):
         model.eval()
         try:
             with torch.no_grad():
-                q, _ = self.pipeline.predict_quantiles(
-                    contexts,
-                    prediction_length=self.horizon,
-                    quantile_levels=self.levels,
-                    num_samples=20,
-                )
+                # Small batches bound memory; the full vocabulary keeps the tails.
+                q = torch.cat([
+                    self.pipeline.predict_quantiles(
+                        contexts[i : i + 10],
+                        prediction_length=self.horizon,
+                        quantile_levels=self.levels,
+                        num_samples=20,
+                        top_k=self.pipeline.tokenizer.config.n_tokens,
+                    )[0]
+                    for i in range(0, len(contexts), 10)
+                ])
         finally:
             model.train(was_training)
         q = q.detach().cpu().numpy()
@@ -349,7 +354,8 @@ def _holdout_eval(model_name: str, dataset: str, series_ids: list[str],
             y = np.asarray(wr.actual)
             lo80, hi80 = res.lower_upper(0.8)
             lo90, hi90 = res.lower_upper(0.9)
-            collected["WQL"].append(weighted_quantile_loss(y, q, res.quantile_levels))
+            if np.any(y):  # WQL is undefined when nothing was sold in the window
+                collected["WQL"].append(weighted_quantile_loss(y, q, res.quantile_levels))
             collected["CRPS"].append(crps_from_quantiles(y, q, res.quantile_levels))
             collected["MASE"].append(mase(y, res.point, wr.request.context,
                                          24 if wr.window.freq.startswith("h") else 7))

@@ -56,7 +56,7 @@ def _metric_row(y: np.ndarray, res: ForecastResult, context: list[float], freq: 
     lo80, hi80 = res.lower_upper(0.8)
     lo90, hi90 = res.lower_upper(0.9)
     return {
-        "WQL": weighted_quantile_loss(y, q, levels),
+        "WQL": weighted_quantile_loss(y, q, levels) if np.any(y) else np.nan,
         "CRPS": crps_from_quantiles(y, q, levels),
         "MASE": mase(y, res.point, context, _season(freq)),
         "coverage_50": interval_coverage(y, lo50, hi50),
@@ -79,7 +79,7 @@ def _combined_metric_row(
         return q[idx]
 
     return {
-        "WQL": weighted_quantile_loss(y, q, levels),
+        "WQL": weighted_quantile_loss(y, q, levels) if np.any(y) else np.nan,
         "CRPS": crps_from_quantiles(y, q, levels),
         "MASE": mase(y, combined.point, context, _season(freq)),
         "coverage_50": interval_coverage(y, q_at(0.25), q_at(0.75)),
@@ -88,6 +88,33 @@ def _combined_metric_row(
         "sMAPE": smape(y, combined.point),
         "winkler_80": winkler_score(y, q_at(0.1), q_at(0.9), 0.8),
     }
+
+
+def _add_metric_rows(rows: list[dict[str, Any]], values: dict[str, float], **keys: Any) -> None:
+    """Append one row per metric; WQL is undefined when nothing was sold in the window."""
+    rows.extend({**keys, "metric": m, "value": v} for m, v in values.items() if np.isfinite(v))
+
+
+def prior_window_scores(
+    metric_rows: list[dict[str, Any]], dataset: str, models: list[str], window_id: int
+) -> dict[str, float] | None:
+    """Mean WQL of each model on the windows before ``window_id``.
+
+    Score-based ensembles may only look back: weighting models by their error on the
+    window being scored would leak the answer. The first window has no history (None).
+    """
+    past: dict[str, list[float]] = {m: [] for m in models}
+    for row in metric_rows:
+        if (
+            row["dataset"] == dataset
+            and row["model"] in past
+            and row["metric"] == "WQL"
+            and row["window_id"] < window_id
+        ):
+            past[row["model"]].append(row["value"])
+    if not all(past.values()):
+        return None
+    return {m: float(np.mean(v)) for m, v in past.items()}
 
 
 def _forecast_frame(
@@ -215,7 +242,6 @@ def run_benchmark(
         unavailable.setdefault(dataset, {})
         # model -> window_id -> (requests, results)
         per_model: dict[str, dict[int, tuple[list, list[ForecastResult]]]] = {}
-        model_scores: dict[str, float] = {}
 
         for model in ds_models:
             ok, reason = availability(model)
@@ -243,14 +269,10 @@ def run_benchmark(
                 for sid, wr, res in zip(eligible, requests, results, strict=True):
                     y = np.asarray(wr.actual, dtype=float)
                     row = _metric_row(y, res, wr.request.context, wr.window.freq)
-                    for metric, value in row.items():
-                        metric_rows.append(
-                            {
-                                "run_id": run_id, "dataset": dataset, "model": model,
-                                "series_id": sid, "window_id": window.window_id,
-                                "metric": metric, "value": value,
-                            }
-                        )
+                    _add_metric_rows(
+                        metric_rows, row, run_id=run_id, dataset=dataset, model=model,
+                        series_id=sid, window_id=window.window_id,
+                    )
                     q = np.asarray(res.quantiles)
                     levels = np.asarray(res.quantile_levels)
                     for step in range(res.horizon):
@@ -270,10 +292,6 @@ def run_benchmark(
                             }
                         )
                     latency.setdefault((dataset, model), []).append(float(res.latency_ms))
-            if model in per_model and per_model[model]:
-                subset = [r for r in metric_rows if r["dataset"] == dataset
-                          and r["model"] == model and r["metric"] == "WQL"]
-                model_scores[model] = float(np.mean([r["value"] for r in subset])) if subset else np.inf
 
         # -- ensembles over the models that actually ran --------------------
         available_models = [m for m in ds_models if m in per_model and per_model[m]]
@@ -281,11 +299,11 @@ def run_benchmark(
             if len(available_models) < 2:
                 continue
             if ensemble_name == "ensemble_vincentization":
-                method, scores = "vincentization", None
+                method = "vincentization"
             elif ensemble_name == "ensemble_inverse_error":
-                method, scores = "inverse_error", model_scores
+                method = "inverse_error"
             elif ensemble_name == "ensemble_best_on_backtest":
-                method, scores = "best_on_backtest", model_scores
+                method = "best_on_backtest"
             else:
                 continue
             for window in windows:
@@ -300,6 +318,9 @@ def run_benchmark(
                     member_results.append(res)
                 if not member_results or requests is None:
                     continue
+                scores = prior_window_scores(
+                    metric_rows, dataset, available_models, window.window_id
+                )
                 for i, wr in enumerate(requests):
                     combo = combine(
                         [res[i] for res in member_results],
@@ -308,14 +329,10 @@ def run_benchmark(
                     )
                     y = np.asarray(wr.actual, dtype=float)
                     row = _combined_metric_row(y, combo, wr.request.context, wr.window.freq)
-                    for metric, value in row.items():
-                        metric_rows.append(
-                            {
-                                "run_id": run_id, "dataset": dataset, "model": ensemble_name,
-                                "series_id": eligible[i], "window_id": window.window_id,
-                                "metric": metric, "value": value,
-                            }
-                        )
+                    _add_metric_rows(
+                        metric_rows, row, run_id=run_id, dataset=dataset, model=ensemble_name,
+                        series_id=eligible[i], window_id=window.window_id,
+                    )
                     for step in range(len(combo.point)):
                         q = np.asarray(combo.quantiles)
                         levels = np.asarray(combo.quantile_levels)

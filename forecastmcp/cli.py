@@ -261,7 +261,7 @@ def forecast_cmd(
 @finetune_app.callback(invoke_without_command=True)
 def finetune_root(
     ctx: typer.Context,
-    dataset: str = typer.Option("synthetic_supply", "--dataset", "-d", help="Training dataset."),
+    dataset: str | None = typer.Option(None, "--dataset", "-d", help="Override the dataset."),
     tag: str = typer.Option("v1", "--tag", help="Adapter tag / output folder."),
     config: str = typer.Option("configs/finetune.yaml", "--config", help="Fine-tune YAML."),
 ) -> None:
@@ -373,6 +373,8 @@ def eval_agents_cmd(
     limit: int | None = typer.Option(None, "--limit", min=1, help="Limit number of tasks."),
     prefix: str = typer.Option("agenteval", "--prefix", help="Run id prefix."),
     benchmark_run: str | None = typer.Option(None, "--benchmark-run", help="Oracle run id."),
+    planner: str = typer.Option("rules", "--planner", help="rules or llm (paid API calls)."),
+    max_llm_usd: float = typer.Option(1.0, "--max-llm-usd", help="Spending cap for --planner llm."),
 ) -> None:
     """Score the agent harness on verifiable holdout tasks."""
     from pathlib import Path
@@ -389,9 +391,16 @@ def eval_agents_cmd(
         limit=limit,
         prefix=prefix,
         benchmark_run_id=benchmark_run,
+        planner=planner,
+        max_llm_usd=max_llm_usd,
     )
     rows = [
+        ["planner", summary["planner"]],
+        ["plan_accuracy", summary["plan_accuracy"]],
+        ["planner_fallback_rate", summary["planner_fallback_rate"]],
+        ["llm_cost_usd", summary["llm_cost_usd"]],
         ["success_rate", summary["success_rate"]],
+        ["answered_rate", summary["answered_rate"]],
         ["tool_call_validity_rate", summary["tool_call_validity_rate"]],
         ["unsupported_number_rate", summary["unsupported_number_rate"]],
         ["budget_adherence_rate", summary["budget_adherence_rate"]],

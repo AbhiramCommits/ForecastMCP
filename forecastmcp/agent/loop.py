@@ -232,7 +232,7 @@ class ForecastAgent:
             listing = await self._call(
                 client,
                 "list_series",
-                {"dataset": dataset, "filter": {"limit": 50}},
+                {"dataset": dataset, "filter": {"limit": 100}},
                 context,
                 calls,
             )
