@@ -50,7 +50,7 @@ class TimesFMForecaster(BaseForecaster):
             return False, reason
         if self._load_error:
             return False, self._load_error
-        return True, "timesfm importable (untested checkpoint load)"
+        return True, "ok"
 
     def _ensure_model(self):
         if self._model is not None:
@@ -67,7 +67,7 @@ class TimesFMForecaster(BaseForecaster):
                         backend="cpu",
                         per_core_batch_size=32,
                         horizon_len=max(int(self.config.get("max_horizon", 128)), 128),
-                        num_layers=50,
+                        num_layers=20,
                         num_heads=16,
                         model_dims=1280,
                     )
@@ -96,7 +96,9 @@ class TimesFMForecaster(BaseForecaster):
             raise ModelUnavailable(f"{type(exc).__name__}: {exc}") from exc
         point = np.asarray(point)[0][: req.horizon]
         quant = np.asarray(quant)[0][: req.horizon, :]
-        # TimesFM returns deciles 0.1..0.9; interpolate to the requested levels.
+        # Column 0 is the mean; the rest are deciles 0.1..0.9. Interpolate to the
+        # requested levels.
+        quant = quant[:, 1:]
         deciles = np.linspace(0.1, 0.9, quant.shape[-1])
         q = np.vstack(
             [np.interp(req.quantile_levels, deciles, quant[i, :]) for i in range(req.horizon)]

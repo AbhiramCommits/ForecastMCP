@@ -9,7 +9,7 @@ Everything runs on a CPU; the results below were produced on a 16 GB laptop. The
 ## Results
 
 Test windows are six consecutive 28-day periods, fixed in `configs/holdout.yaml`. Lower CRPS, MASE and WQL are better.
-Brackets are 95% bootstrap intervals over series. CRPS scores the whole predicted distribution, MASE the median forecast.
+Brackets are 95% bootstrap intervals over series. CRPS scores the whole predicted distribution, MASE the point forecast.
 
 ### M5: real retail demand
 
@@ -27,9 +27,32 @@ Chronos' training data ([paper](https://arxiv.org/abs/2403.07815), appendix B).
 | `ensemble_inverse_error` | 1.54 [1.35, 1.76] | **0.856** [0.801, 0.918] | 0.885 | 0.938 |
 | `ensemble_vincentization` | 1.57 [1.38, 1.79] | 0.859 [0.804, 0.921] | 0.893 | 0.943 |
 
-- **Chronos is best at the distribution, AutoETS at the median forecast** among the single models.
+- **Chronos is best at the distribution, AutoETS at the point forecast** among these single models. TimesFM, tested separately
+  below, beats both.
 - **Ensembles trade one for the other.** All three have a worse CRPS and a better MASE than the fine-tuned model, and the
   paired intervals exclude zero.
+
+### TimesFM and Moirai
+
+Same 100 products and windows, in a separate environment because Moirai needs an older PyTorch. Chronos and AutoETS were run again
+there as controls and gave the same scores as above. The MASE here scores the median of every model, because Chronos and Moirai
+report a mean as their point forecast and TimesFM a median.
+
+| Model | CRPS | MASE of the median | 80% interval covers | 90% interval covers |
+|---|---|---|---:|---:|
+| `timesfm` (1.0, 200M) | **1.40** [1.23, 1.59] | **0.831** [0.776, 0.889] | 0.801 | 0.802 |
+| `moirai` (1.0-R small) | 1.50 [1.31, 1.70] | 0.872 [0.813, 0.936] | 0.771 | 0.900 |
+| `chronos` (control) | 1.51 [1.31, 1.71] | 0.881 [0.820, 0.950] | 0.818 | 0.896 |
+| `autoets` (control) | 1.60 [1.40, 1.83] | 0.869 [0.812, 0.929] | 0.854 | 0.917 |
+
+- **TimesFM is the best single model here.** Paired difference in CRPS: -0.100 [-0.144, -0.062] against Chronos and
+  -0.085 [-0.129, -0.050] against the fine-tuned Chronos.
+- **TimesFM has no real 90% interval.** It returns quantiles from 10% to 90% only, so its 90% interval equals its 80% one.
+- **Moirai's result is not zero-shot.** M5 is in [LOTSA](https://huggingface.co/datasets/Salesforce/lotsa_data), the collection it was
+  trained on. It is still no better than Chronos. The [TimesFM paper](https://arxiv.org/abs/2310.10688) does not list M5 as training data.
+- Moirai's weights are licensed for non-commercial use only (CC BY-NC 4.0).
+
+Tables: [`results/fm/`](results/fm/).
 
 ### Fine-tuning
 
@@ -100,10 +123,10 @@ All tables, intervals and ensembles: [`results/summary.md`](results/summary.md),
 
 ### What is validated and what is not
 
-- **Validated:** forecasts, fine-tuning and calibration on real M5 products over six test windows; the agent with a real LLM;
+- **Validated:** forecasts (including TimesFM and Moirai), fine-tuning and calibration on real M5 products over six test windows; the agent with a real LLM;
   budgets, permissions, tracing and replay in the test suite.
-- **Not validated:** TimesFM and Moirai (adapters exist but were never run), larger Chronos checkpoints, products that sell less
-  than one unit a day, and LLMs other than DeepSeek.
+- **Not validated:** TimesFM and Moirai on the other datasets, in ensembles or with the agent; larger Chronos checkpoints;
+  products that sell less than one unit a day; and LLMs other than DeepSeek.
 
 ## Architecture
 
@@ -157,7 +180,7 @@ Requires Python 3.11.
 
 ```bash
 python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,llm]"            # add fm for the optional TimesFM and Moirai adapters
+pip install -e ".[dev,llm]"
 
 forecastmcp data prepare --dataset m5_items
 forecastmcp forecast --model chronos --dataset m5_items --series FOODS_1_018_CA_3 --horizon 28
@@ -167,6 +190,13 @@ forecastmcp replay demo
 scripts/reproduce.sh                   # data, fine-tuning, benchmark, rule-based agent eval, report
 scripts/run_all.sh --fast              # offline smoke run on synthetic data, as in CI
 python scripts/chronos_calibration.py  # calibration study
+```
+
+TimesFM and Moirai need their own virtual environment:
+
+```bash
+pip install -e ".[fm]"
+FORECASTMCP_RESULTS=results/fm forecastmcp bench --config configs/benchmark_fm.yaml --run-id fm
 ```
 
 `forecastmcp ask` uses the LLM planner when `DEEPSEEK_API_KEY` is set and falls back to the rules otherwise, recording why. Set
@@ -245,5 +275,6 @@ Tool surface and roles:
   was my code counting a rounding error of 1e-7 as a miss. The real problem was smaller: too few samples and cut-off tails.
 - **Leakage can hide in small places.** My ensemble weights were using the same window I was scoring. I now compute them from
   earlier windows only.
-- **"Best model" depends on the metric.** On M5, Chronos had the best CRPS and AutoETS the best MASE among the single models, so I
-  report both.
+- **"Best model" depends on the metric.** On M5, Chronos had a better CRPS than AutoETS and a worse MASE, so I report both.
+- **Code that was never run is not a feature.** My TimesFM adapter could not load its model, and it read the mean as the 10%
+  quantile. I only found out when I ran the benchmark, and TimesFM turned out to be the best model.

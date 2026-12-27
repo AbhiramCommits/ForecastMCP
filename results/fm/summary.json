@@ -1,0 +1,367 @@
+{
+  "run_id": "fm",
+  "manifest": {
+    "run_id": "fm",
+    "seed": 42,
+    "n_resamples": 1000,
+    "eval_quantile_grid": [
+      0.05,
+      0.1,
+      0.2,
+      0.25,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.75,
+      0.8,
+      0.9,
+      0.95
+    ],
+    "datasets": {
+      "m5_items": {
+        "n_series": 100,
+        "freq": "D",
+        "horizon": 28,
+        "n_windows": 6,
+        "window_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "models_requested": [
+          "chronos",
+          "autoets",
+          "timesfm",
+          "moirai"
+        ],
+        "covariates": [
+          "promo",
+          "day_of_week",
+          "month",
+          "day_of_year",
+          "is_weekend",
+          "sin_annual_1",
+          "cos_annual_1",
+          "sin_annual_2",
+          "cos_annual_2",
+          "sin_week_1",
+          "cos_week_1"
+        ]
+      }
+    },
+    "unavailable_models": {
+      "m5_items": {}
+    },
+    "model_availability": {
+      "seasonal_naive": {
+        "available": true,
+        "reason": "statsforecast importable",
+        "adapter": "baselines",
+        "enabled": true
+      },
+      "autoets": {
+        "available": true,
+        "reason": "statsforecast importable",
+        "adapter": "baselines",
+        "enabled": true
+      },
+      "autotheta": {
+        "available": true,
+        "reason": "statsforecast importable",
+        "adapter": "baselines",
+        "enabled": true
+      },
+      "seasonal_naive_cov": {
+        "available": true,
+        "reason": "ok",
+        "adapter": "baselines",
+        "enabled": true
+      },
+      "chronos": {
+        "available": true,
+        "reason": "chronos importable (cached)",
+        "adapter": "chronos",
+        "enabled": true
+      },
+      "chronos-small": {
+        "available": false,
+        "reason": "disabled in configs/models.yaml",
+        "adapter": "chronos",
+        "enabled": false
+      },
+      "chronos-lora-v1": {
+        "available": true,
+        "reason": "base + adapter available",
+        "adapter": "finetuned",
+        "enabled": true
+      },
+      "timesfm": {
+        "available": true,
+        "reason": "ok",
+        "adapter": "timesfm",
+        "enabled": true
+      },
+      "moirai": {
+        "available": true,
+        "reason": "ok",
+        "adapter": "moirai",
+        "enabled": true
+      }
+    },
+    "fast": false
+  },
+  "datasets": {
+    "m5_items": {
+      "autoets": {
+        "WQL": {
+          "mean": 8.75437727938328,
+          "ci_low": 7.887686328849139,
+          "ci_high": 9.742884088118663,
+          "n_series": 99
+        },
+        "CRPS": {
+          "mean": 1.6019629179438528,
+          "ci_low": 1.3989637175778302,
+          "ci_high": 1.8292301219615352,
+          "n_series": 100
+        },
+        "MASE": {
+          "mean": 0.8685337547068133,
+          "ci_low": 0.8123488088344744,
+          "ci_high": 0.9285749673496453,
+          "n_series": 100
+        },
+        "coverage_50": {
+          "mean": 0.5748809523809524,
+          "ci_low": 0.5414270833333332,
+          "ci_high": 0.6084598214285715,
+          "n_series": 100
+        },
+        "coverage_80": {
+          "mean": 0.8538690476190477,
+          "ci_low": 0.833264880952381,
+          "ci_high": 0.8736904761904762,
+          "n_series": 100
+        },
+        "coverage_90": {
+          "mean": 0.917142857142857,
+          "ci_low": 0.9029702380952381,
+          "ci_high": 0.9305952380952381,
+          "n_series": 100
+        },
+        "sMAPE": {
+          "mean": 0.9678736604659217,
+          "ci_low": 0.9029379489383133,
+          "ci_high": 1.0334181307840486,
+          "n_series": 100
+        },
+        "winkler_80": {
+          "mean": 11.382959061635898,
+          "ci_low": 9.807308540701943,
+          "ci_high": 13.219554133771922,
+          "n_series": 100
+        },
+        "MASE_median": {
+          "mean": 0.8685337547068133,
+          "ci_low": 0.8123488088344744,
+          "ci_high": 0.9285749673496453,
+          "n_series": 100
+        },
+        "median_latency_ms": 186.7415,
+        "estimated_cost_per_call_usd": 0.0006
+      },
+      "chronos": {
+        "WQL": {
+          "mean": 8.243558953504568,
+          "ci_low": 7.371096141615841,
+          "ci_high": 9.215100143980223,
+          "n_series": 99
+        },
+        "CRPS": {
+          "mean": 1.5051338966005403,
+          "ci_low": 1.3076022756353565,
+          "ci_high": 1.70883706784635,
+          "n_series": 100
+        },
+        "MASE": {
+          "mean": 0.9155806757566362,
+          "ci_low": 0.8600267073515967,
+          "ci_high": 0.9780385401712394,
+          "n_series": 100
+        },
+        "coverage_50": {
+          "mean": 0.5419047619047618,
+          "ci_low": 0.5145833333333333,
+          "ci_high": 0.5696443452380953,
+          "n_series": 100
+        },
+        "coverage_80": {
+          "mean": 0.8175595238095238,
+          "ci_low": 0.7967232142857145,
+          "ci_high": 0.8380357142857143,
+          "n_series": 100
+        },
+        "coverage_90": {
+          "mean": 0.8958333333333335,
+          "ci_low": 0.8760104166666667,
+          "ci_high": 0.9132157738095238,
+          "n_series": 100
+        },
+        "sMAPE": {
+          "mean": 0.968266884884655,
+          "ci_low": 0.9056230408879433,
+          "ci_high": 1.0279936278563666,
+          "n_series": 100
+        },
+        "winkler_80": {
+          "mean": 9.917720138980183,
+          "ci_low": 8.524209564794125,
+          "ci_high": 11.441797749190792,
+          "n_series": 100
+        },
+        "MASE_median": {
+          "mean": 0.8812765844184882,
+          "ci_low": 0.8200316857352733,
+          "ci_high": 0.9501062588692132,
+          "n_series": 100
+        },
+        "median_latency_ms": 1110.788,
+        "estimated_cost_per_call_usd": 0.0004
+      },
+      "moirai": {
+        "WQL": {
+          "mean": 8.158729252527555,
+          "ci_low": 7.412297152790761,
+          "ci_high": 8.973437318053836,
+          "n_series": 99
+        },
+        "CRPS": {
+          "mean": 1.4978925388231739,
+          "ci_low": 1.305057912482147,
+          "ci_high": 1.7041347806132463,
+          "n_series": 100
+        },
+        "MASE": {
+          "mean": 1.20980647217992,
+          "ci_low": 1.0245037801568817,
+          "ci_high": 1.436656280569657,
+          "n_series": 100
+        },
+        "coverage_50": {
+          "mean": 0.44619047619047614,
+          "ci_low": 0.43196130952380946,
+          "ci_high": 0.45970386904761895,
+          "n_series": 100
+        },
+        "coverage_80": {
+          "mean": 0.7706547619047619,
+          "ci_low": 0.7580907738095238,
+          "ci_high": 0.7827410714285715,
+          "n_series": 100
+        },
+        "coverage_90": {
+          "mean": 0.8997619047619047,
+          "ci_low": 0.8917232142857142,
+          "ci_high": 0.9083377976190476,
+          "n_series": 100
+        },
+        "sMAPE": {
+          "mean": 0.9623157324721733,
+          "ci_low": 0.8998682881833324,
+          "ci_high": 1.0217269018782822,
+          "n_series": 100
+        },
+        "winkler_80": {
+          "mean": 9.904423264165718,
+          "ci_low": 8.635178990986642,
+          "ci_high": 11.264263171856866,
+          "n_series": 100
+        },
+        "MASE_median": {
+          "mean": 0.8719784105045381,
+          "ci_low": 0.8134340368128707,
+          "ci_high": 0.9358051449986969,
+          "n_series": 100
+        },
+        "median_latency_ms": 683.9815,
+        "estimated_cost_per_call_usd": 0.0013
+      },
+      "timesfm": {
+        "WQL": {
+          "mean": 7.709376646390716,
+          "ci_low": 6.989900572293801,
+          "ci_high": 8.490662820925175,
+          "n_series": 99
+        },
+        "CRPS": {
+          "mean": 1.4049751782295326,
+          "ci_low": 1.2327532776603527,
+          "ci_high": 1.5879854219658578,
+          "n_series": 100
+        },
+        "MASE": {
+          "mean": 0.8311691435698542,
+          "ci_low": 0.7760268803696423,
+          "ci_high": 0.8889570820944404,
+          "n_series": 100
+        },
+        "coverage_50": {
+          "mean": 0.47297619047619044,
+          "ci_low": 0.4578556547619047,
+          "ci_high": 0.49071875,
+          "n_series": 100
+        },
+        "coverage_80": {
+          "mean": 0.8013095238095238,
+          "ci_low": 0.7873169642857142,
+          "ci_high": 0.816014880952381,
+          "n_series": 100
+        },
+        "coverage_90": {
+          "mean": 0.8017857142857143,
+          "ci_low": 0.7876770833333334,
+          "ci_high": 0.8164300595238095,
+          "n_series": 100
+        },
+        "sMAPE": {
+          "mean": 0.9887608125903785,
+          "ci_low": 0.9200483448738921,
+          "ci_high": 1.0557520358940924,
+          "n_series": 100
+        },
+        "winkler_80": {
+          "mean": 9.048497329194404,
+          "ci_low": 7.920181622345642,
+          "ci_high": 10.240055957221479,
+          "n_series": 100
+        },
+        "MASE_median": {
+          "mean": 0.8310128116278132,
+          "ci_low": 0.7759345450720144,
+          "ci_high": 0.8887897304392632,
+          "n_series": 100
+        },
+        "median_latency_ms": 339.455,
+        "estimated_cost_per_call_usd": 0.001
+      },
+      "_best_single_model": "timesfm"
+    }
+  },
+  "paired_deltas": {
+    "m5_items": {}
+  },
+  "ablations": {
+    "zero_shot_vs_finetuned": "reported in paired_deltas under zero_shot_vs_lora",
+    "covariates": "seasonal_naive_cov vs seasonal_naive in paired_deltas; Chronos T5 does not consume covariates so no foundation-model covariate arm exists",
+    "univariate_vs_multivariate": {
+      "status": "unavailable",
+      "reason": "no arm compares a foundation model with and without covariates; see unavailable_models for adapters that are not installed"
+    },
+    "ensemble_vs_best_single": "reported in paired_deltas under ensemble_vs_best_single"
+  }
+}

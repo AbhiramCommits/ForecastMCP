@@ -113,3 +113,22 @@ def test_request_validation_rejects_bad_covariate_length():
             horizon=5,
             future_covariates={"promo": [0.0, 1.0]},
         )
+
+
+def test_timesfm_skips_the_mean_column(monkeypatch):
+    """Column 0 of the TimesFM output is the mean, not the 10% quantile."""
+    from forecastmcp.forecasters.timesfm_fm import TimesFMForecaster
+
+    class FakeModel:
+        def forecast(self, inputs, freq):
+            row = np.concatenate([[99.0], np.arange(1.0, 10.0)])
+            return np.full((1, 4), 5.0), np.tile(row, (1, 4, 1))
+
+    forecaster = TimesFMForecaster("timesfm", {"checkpoint": "fake"})
+    monkeypatch.setattr(forecaster, "_ensure_model", lambda: FakeModel())
+    result = forecaster.predict(
+        ForecastRequest(
+            series_id="a", context=[1.0, 2.0, 3.0], horizon=3, quantile_levels=[0.1, 0.5, 0.9]
+        )
+    )
+    np.testing.assert_allclose(np.asarray(result.quantiles)[:, 0], [1.0, 5.0, 9.0])

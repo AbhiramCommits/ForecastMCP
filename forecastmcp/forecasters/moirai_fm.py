@@ -51,7 +51,7 @@ class MoiraiForecaster(BaseForecaster):
             return False, reason
         if self._load_error:
             return False, self._load_error
-        return True, "uni2ts importable (untested checkpoint load)"
+        return True, "ok"
 
     def _ensure_module(self):
         if self._module is not None:
@@ -78,6 +78,7 @@ class MoiraiForecaster(BaseForecaster):
         warnings: list[str] = []
         used_covariates = False
         try:
+            import torch
             from gluonts.dataset.common import ListDataset
             from uni2ts.model.moirai import MoiraiForecast
 
@@ -127,6 +128,7 @@ class MoiraiForecaster(BaseForecaster):
             if past_feat_dynamic_real is not None:
                 item["past_feat_dynamic_real"] = past_feat_dynamic_real
             dataset = ListDataset([item], freq=req.freq)
+            torch.manual_seed(int(req.seed))
             predictor = model.create_predictor(batch_size=1)
             forecasts = list(predictor.predict(dataset))
             fc = forecasts[0]
