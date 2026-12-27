@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import shutil
 import time
@@ -14,7 +15,7 @@ import numpy as np
 import torch
 from transformers import Trainer, TrainerCallback, TrainingArguments
 
-from forecastmcp.config import FINETUNE_DIR, read_yaml
+from forecastmcp.config import FINETUNE_DIR, ROOT, read_yaml
 from forecastmcp.data.loaders import load_dataset
 from forecastmcp.data.requests import build_window_request
 from forecastmcp.data.splits import holdout_windows
@@ -318,7 +319,7 @@ def finetune(config: TrainConfig, config_path: Path | str | None = None) -> dict
         "wall_clock_seconds": round(wall, 3),
         "device": config.device,
         "covariates_used": windows.meta["covariates_used"],
-        "config_path": str(config_path) if config_path else None,
+        "config_path": os.path.relpath(config_path, ROOT) if config_path else None,
     }
     (out_dir / "model_card.json").write_text(json.dumps(card, indent=2))
     (out_dir / "loss_curve.json").write_text(json.dumps(callback.history, indent=2))
