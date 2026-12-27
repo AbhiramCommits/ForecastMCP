@@ -35,7 +35,7 @@ from forecastmcp.forecasters.registry import (
 
 EVAL_GRID = [0.05, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 0.95]
 METRICS = ["WQL", "CRPS", "MASE", "coverage_50", "coverage_80", "coverage_90",
-           "sMAPE", "winkler_80"]
+           "sMAPE", "winkler_80", "MASE_median"]
 
 
 def _git_sha() -> str | None:
@@ -47,6 +47,10 @@ def _git_sha() -> str | None:
 
 def _season(freq: str) -> int:
     return 24 if freq.lower().startswith("h") else 7
+
+
+def _nearest(levels: list[float], level: float) -> int:
+    return int(np.argmin(np.abs(np.asarray(levels) - level)))
 
 
 def _metric_row(y: np.ndarray, res: ForecastResult, context: list[float], freq: str) -> dict[str, float]:
@@ -64,6 +68,9 @@ def _metric_row(y: np.ndarray, res: ForecastResult, context: list[float], freq: 
         "coverage_90": interval_coverage(y, lo90, hi90),
         "sMAPE": smape(y, res.point),
         "winkler_80": winkler_score(y, lo80, hi80, 0.8),
+        # Some models report a mean and some a median as their point forecast. Scoring the
+        # median of each makes them comparable.
+        "MASE_median": mase(y, q[_nearest(levels, 0.5)], context, _season(freq)),
     }
 
 
@@ -75,8 +82,7 @@ def _combined_metric_row(
 
     def q_at(level: float) -> np.ndarray:
         """Return the nearest stored quantile row to a requested level."""
-        idx = int(np.argmin(np.abs(np.asarray(levels) - level)))
-        return q[idx]
+        return q[_nearest(levels, level)]
 
     return {
         "WQL": weighted_quantile_loss(y, q, levels) if np.any(y) else np.nan,
@@ -87,6 +93,7 @@ def _combined_metric_row(
         "coverage_90": interval_coverage(y, q_at(0.05), q_at(0.95)),
         "sMAPE": smape(y, combined.point),
         "winkler_80": winkler_score(y, q_at(0.1), q_at(0.9), 0.8),
+        "MASE_median": mase(y, q_at(0.5), context, _season(freq)),
     }
 
 
@@ -437,8 +444,8 @@ def run_benchmark(
         "univariate_vs_multivariate": {
             "status": "unavailable",
             "reason": (
-                "TimesFM and Moirai (the covariate/multivariate-capable adapters) are not "
-                "installed; see unavailable_models"
+                "no arm compares a foundation model with and without covariates; "
+                "see unavailable_models for adapters that are not installed"
             ),
         },
         "ensemble_vs_best_single": "reported in paired_deltas under ensemble_vs_best_single",

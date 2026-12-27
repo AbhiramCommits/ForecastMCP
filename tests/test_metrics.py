@@ -94,3 +94,22 @@ def test_coverage_forgives_rounding_error_but_not_real_misses():
     upper = [5.0, 5.0]
     assert interval_coverage([0.0, 3.0], [1e-7, 0.0], upper) == 1.0
     assert interval_coverage([0.0, 3.0], [0.01, 0.0], upper) == 0.5
+
+
+def test_mase_median_scores_the_median_not_the_point_forecast():
+    """A point forecast that is a skewed mean must not affect MASE_median."""
+    from types import SimpleNamespace
+
+    from forecastmcp.eval.runner import _metric_row
+
+    y = np.array([2.0, 2.0])
+    quantiles = [[1.0, 1.0], [2.0, 2.0], [30.0, 30.0]]
+    result = SimpleNamespace(
+        point=[11.0, 11.0],
+        quantiles=quantiles,
+        quantile_levels=[0.1, 0.5, 0.9],
+        lower_upper=lambda level: (np.array(quantiles[0]), np.array(quantiles[2])),
+    )
+    row = _metric_row(y, result, [1.0, 2.0] * 10, "D")
+    assert row["MASE_median"] == 0.0
+    assert row["MASE"] > 0.0

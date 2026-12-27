@@ -22,7 +22,7 @@ DB_PATH = Path(os.environ.get("FORECASTMCP_DB", DATA_DIR / "forecastmcp.duckdb")
 
 CONFIGS_DIR = ROOT / "configs"
 ARTIFACTS_DIR = Path(os.environ.get("FORECASTMCP_ARTIFACTS", ROOT / "artifacts"))
-RESULTS_DIR = ROOT / "results"
+RESULTS_DIR = Path(os.environ.get("FORECASTMCP_RESULTS", ROOT / "results"))
 FINETUNE_DIR = ARTIFACTS_DIR / "finetune"
 RUNS_DIR = ARTIFACTS_DIR / "runs"
 

@@ -25,7 +25,8 @@ This file is generated from results/summary.json, results/agent_eval.json and th
 - Chronos T5 does not consume exogenous covariates in this implementation, so there is no foundation-model covariate arm.
 
 ## Multivariate / covariate-capable foundation models
-- Status: unavailable. TimesFM and Moirai (the covariate/multivariate-capable adapters) are not installed; see unavailable_models
+- Not installed for the main benchmark. A separate run is in `results/fm/`: Moirai did not beat Chronos on M5, even though M5 was in its training data.
+- No run compares a foundation model with and without covariates.
 
 ## Agent routing cost
 - The LLM planner's selection regret is +0.2636 WQL over 60 runs, against +0.0438 over 36 for the rules: it is not told how the models have performed.
