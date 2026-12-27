@@ -63,5 +63,5 @@
   "wall_clock_seconds": 249.345,
   "device": "cpu",
   "covariates_used": [],
-  "config_path": "/Users/abhiramkasireddi/ForecastMCP/configs/finetune.yaml"
+  "config_path": "configs/finetune.yaml"
 }
